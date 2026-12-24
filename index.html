@@ -13,4 +13,5 @@ button:focus-visible{outline:4px solid #fff}#note{min-height:1.5em;color:#ffd97a
 </style></head><body>
 <div id="start"><h1>Mano de Dios</h1><p>Construí tu mundo de bloques y cuidá tu colonia desde el cielo, solo con las manos.</p>
 <button id="vr">Entrar en VR</button><button id="flat">Jugar en pantalla</button><p id="note" role="status"></p></div>
-<div id="panel"></div><script type="module" src="main.js"></script></body></html>
+<div id="panel"></div><script>addEventListener('error', e => { if (!window.juego) document.querySelector('#note').textContent = 'No pudo arrancar: ' + (e.message || 'falta un archivo') + '. Recargá la página o probá con otro navegador.'; }, true);</script>
+<script type="module" src="main.js"></script></body></html>
