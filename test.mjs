@@ -1,41 +1,34 @@
-// node test.mjs — juega varios días sin gráficos y verifica lo importante.
+// node test.mjs — juega partidas enteras sin gráficos y verifica lo importante.
 import assert from 'node:assert';
-import { Sim, W, D, CABIN, HARVEST, CROP, PLANK, BED, DOOR, ROOF, LOG, AIR, WATER, SOLID, xyz } from './sim.js';
+import { Game, B, DAYLEN, FOE } from './src/game.js';
+import { PREFAB, Vox, G, RUIN, idx, W, D, H, isGround, STEEL } from './src/vox.js';
 const rng = s => () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
-const run = (s, secs) => { for (let i = 0; i < secs * 20; i++) s.tick(.05); };
-const count = (s, t) => s.b.reduce((n, q) => n + (q === t), 0);
-for (const seed of [1, 2, 3, 4, 5]) {
-  const s = new Sim(null, rng(seed)), c = W / 2;
-  assert.equal(s.colonists.length, 3);
-  const trees = []; s.b.forEach((t, i) => { if (t === LOG) { const [x, y, z] = xyz(i); if (s.get(x, y - 1, z) !== LOG) trees.push([x, y, z]); } });
-  trees.sort((a, b) => Math.hypot(a[0] - c, a[2] - c) - Math.hypot(b[0] - c, b[2] - c));
-  const n0 = count(s, LOG);
-  for (const t of trees.slice(0, 24)) s.order(s.plan(HARVEST, { x: t[0], y: t[1], z: t[2], n: [0, 1, 0], type: LOG }, t[0], t[2]));
-  const g = s.surface(c - 5, c - 2) - 1, up = [0, 1, 0];
-  s.order(s.plan(CROP, { x: c + 2, y: s.surface(c + 2, c - 4) - 1, z: c - 4, n: up, type: 1 }, c + 5, c - 1));
-  s.order(s.plan(CABIN, { x: c - 5, y: g, z: c - 1, n: up, type: 1 }));
-  run(s, 230);
-  assert(count(s, LOG) < n0, 'talaron');
-  assert.equal(count(s, BED), 2, `camas seed ${seed}: faltan ${s.jobs.size} ${JSON.stringify(s.res)}`);
-  assert.equal(count(s, DOOR), 2); assert.equal(count(s, ROOF), 25);
-  assert(count(s, CROP) > 0);
-  const r = new Sim(s.save(), rng(9)); // guardar y cargar
-  assert.deepEqual(r.b, s.b); assert.equal(r.colonists.length, s.colonists.length);
-  run(s, 240 * 3);
-  for (const k in s.res) assert(s.res[k] >= 0, k);
-  for (const u of s.colonists) assert(s.stand(...s.cell(u)), 'pisa firme');
-  console.log(`seed ${seed}: día ${s.day}, colonos ${s.colonists.length}, pendientes ${s.jobs.size}`, s.res, s.msgs.at(-1));
+for (const [t, p] of Object.entries(PREFAB)) { // cada edificio es de una sola pieza y apoya en el suelo
+  const k = new Set(p.vox.map(v => v.slice(0, 3).join())), q = p.vox.filter(v => v[1] === 0).map(v => v.slice(0, 3)), seen = new Set(q.map(v => v.join()));
+  for (const v of q) for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const n = [v[0] + a, v[1] + b, v[2] + c], s = n.join(); if (k.has(s) && !seen.has(s)) { seen.add(s); q.push(n); } }
+  assert.equal(seen.size, k.size, `${t}: ${k.size - seen.size} vóxeles sueltos`); assert(p.vox.every(v => v[0] >= 0 && v[0] < p.w && v[2] >= 0 && v[2] < p.d), t);
 }
-{ // zombis: aparecen de noche, no cruzan puertas, el rayo los mata, el sol los borra
-  const s = new Sim(null, rng(7)); s.time = 240 * 1.759; run(s, 2); assert(s.enemies.length > 0);
-  const e = s.enemies[0]; assert(s.strike(e.x, e.y, e.z)); assert(!s.strike(e.x, e.y, e.z), 'recarga'); s.tick(.05); assert(!s.enemies.includes(e));
-  s.time = 479.9; run(s, 1); assert.equal(s.enemies.length, 0);
-  s.colonists = []; s.time = 719.9; run(s, 1); assert.equal(s.colonists.length, 3, 'segunda oportunidad');
+{ // derrumbe: cortar la base de una columna suelta lo de arriba
+  const v = new Vox(rng(1)); for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) for (let y = 0; y < G; y++) v.set(x, y, z, 1); for (let y = G; y < G + 20; y++) v.set(40, y, 40, STEEL, RUIN); v.carve(40.5, G + 3, 40.5, 1.2); assert(v.falls.length === 1 && v.falls[0].length > 10);
 }
-{ // rayo de selección y modo dios
-  const s = new Sim(null, rng(3)); const h = s.raycast([10.5, 40, 10.5], [0, -1, 0]);
-  assert(h && h.x === 10 && h.z === 10 && h.n[1] === 1); s.god = true; const w = { ...s.res };
-  const cells = s.plan(PLANK, { x: 24, y: s.surface(24, 20) - 1, z: 20, n: [0, 1, 0], type: 1 }, 26, 20); assert.equal(cells.length, 3);
-  s.order(cells); assert.equal(count(s, PLANK), 3); assert.deepEqual(s.res, w); assert.equal(s.jobs.size, 0);
+const run = (g, s, dt = .05) => { for (let i = 0; i < s / dt; i++) { g.tick(dt); if (g.event) g.choose('b'); g.ev.length = 0; } };
+const plan = [['shelter', 34, 50], ['farm', 56, 40], ['water', 34, 40], ['turret', 52, 32], ['turret', 60, 56], ['gen', 30, 60], ['turret', 34, 34], ['lab', 56, 62], ['workshop', 44, 62], ['antenna', 62, 48], ['tesla', 66, 40], ['mortar', 46, 30], ['clinic', 28, 48], ['shelter', 24, 38], ['hangar', 60, 26], ['farm', 40, 26]];
+for (const seed of [1, 2, 3, 4]) {
+  const g = new Game(null, rng(seed)), t0 = performance.now(); let k = 0, saved = false; assert.equal(g.crew.length, 5);
+  for (let s = 0; s < DAYLEN * 6 && g.over !== 'lose'; s += 2) { run(g, 2); if (k < plan.length && g.canPay(plan[k][0]) && ![...g.b.values()].some(b => !b.done)) { const why = g.blocked(...plan[k], 0); if (why) console.log(plan[k][0], why); g.place(...plan[k]); k++; }
+    if (g.pulse > 80 && g.foes.length) { const f = g.foes[0]; if (!f.fly) g.use('orbital', f.x, f.y, f.z); } if (g.res.chips > 12) for (const t of ['ballistics', 'plating', 'hydro']) g.research(t); if (!g.isNight && g.phys.bodies.some(b => b.kind === 'car')) { const b = g.phys.bodies.find(b => b.kind === 'car'); b.held = true; b.p = [48, 30, 48]; g.release({ body: b }, [0, 0, 0]); }
+    if (!saved && g.night === 2) { saved = true; const h = new Game(g.save(), rng(5)); assert.deepEqual(h.world.m, g.world.m); assert.equal(h.b.size, g.b.size); assert.equal(h.crew.length, g.crew.length); run(h, 5); }
+    for (const b of g.b.values()) { const n = b.vox.reduce((a, v) => a + (g.world.own[idx(v[0], v[1], v[2])] === b.id), 0); assert.equal(n, b.alive, `${b.type} mal contado`); }
+    for (const u of [...g.crew, ...g.foes]) assert([u.x, u.y, u.z, u.hp].every(Number.isFinite), u.kind); }
+  console.log(`semilla ${seed}: noche ${g.night}, ${g.over || 'viva'}, gente ${g.crew.length}/${g.cap}, bajas enemigas ${g.kills}, edificios ${g.b.size}, energía ${g.power}, misión ${g.mission}`, Object.fromEntries(Object.entries(g.res).map(([k, v]) => [k, v | 0])), Math.round(performance.now() - t0) + ' ms', Math.round(g.save().length / 1024) + ' KB');
 }
-let t = performance.now(); { const s = new Sim(null, rng(2)); run(s, 60); } console.log('60 s simulados en', Math.round(performance.now() - t), 'ms. TODO OK');
+{ // sin defensa se pierde; con la mano se puede agarrar, lanzar y romper
+  const g = new Game(null, rng(9)); g.spawn('scav', 1); const f = g.foes[0]; f.x = 60; f.z = 60; f.y = G; const h = g.grabAt(60, G + 3, 60); assert.equal(h.unit, f); f.y = 40; g.release(h, [60, 10, 0]); run(g, 3); assert(f.dead || f.hp < f.max, 'caída con daño'); assert(g.flags.throw);
+  let r; for (let i = 0; i < g.world.m.length && !r; i++) if (g.world.own[i] === RUIN && (i / (W * D) | 0) === G + 4) r = [i % W, G + 4, (i / W | 0) % D]; const t = g.grabAt(...r); assert(t.body && g.flags.tear); t.body.p = [48, 34, 48]; const s0 = g.res.scrap; g.release(t, [0, 0, 0]); assert(g.res.scrap > s0);
+  g.pulse = 100; const n = g.world.m.reduce((a, m) => a + (m > 0), 0); g.use('orbital', 81, 20, 38); run(g, 4); assert(g.world.m.reduce((a, m) => a + (m > 0), 0) < n - 80); assert(g.placeWall(30, 64, 40, 64) >= 5);
+  const q = new Game(null, rng(3)); q.night = 9; q.crew = []; run(q, DAYLEN * 1.6); assert.equal(q.over, 'lose');
+}
+{ // una obra sin empezar no traba al enemigo y la noche siempre termina
+  const g = new Game(null, rng(2)); g.night = 4; g.time = DAYLEN * .9; g.crew = []; g.res.scrap = 200; g.place('tesla', 66, 40); g.spawn('colossus', 1); Object.assign(g.foes[0], { x: 73, z: 60, y: G }); run(g, 200); assert(g.over === 'lose' || g.night > 4, 'noche eterna');
+}
+console.log('TODO OK');

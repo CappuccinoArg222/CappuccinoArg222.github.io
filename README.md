@@ -1,22 +1,22 @@
-# Mano de Dios
+# Mano de Dios: Yermo
 
-Juego de VR para Meta Quest: un mundo de bloques visto desde arriba, con una colonia que cuidás solo con las manos.
+Juego de realidad mixta para Meta Quest. Una ciudad en ruinas aparece sobre tu mesa: levantás una colonia, la defendés de noche y rompés todo con los dedos. Sin mandos y sin punteros.
 
-- **Jugar:** https://cappuccinoarg222.github.io/ en el navegador de las Quest, botón "Entrar en VR".
+- **Jugar:** https://cappuccinoarg222.github.io/ en el navegador de las Quest, botón "Entrar en realidad mixta".
 - **APK:** https://github.com/CappuccinoArg222/CappuccinoArg222.github.io/releases/latest/download/mano-de-dios.apk
 
 ## Manos
 
-- Apuntar y pellizcar: elegir en el menú o marcar en el mundo. Pellizcar y arrastrar marca una zona.
-- Tocar el menú con el índice también funciona.
-- Pellizcar con las dos manos: mover, girar y agrandar el mundo.
-- Pellizcar en el aire: arrastrar el mundo.
-
-## Colonia
-
-Los colonos talan, minan, cosechan y construyen lo que marcás. Comen, duermen y pelean solos. Cada mañana llega alguien nuevo si sobran camas y comida. Desde la segunda noche aparecen zombis: las puertas los frenan, las antorchas los alejan y el Rayo los elimina. Con "Dios: sí" construís al instante y gratis. La partida se guarda sola.
+- **Mirar el reverso de una mano:** abre la terminal. Se toca con el índice de la otra.
+- **Pellizcar algo:** agarrarlo. Personas, enemigos, autos, barriles o un pedazo de edificio. Al soltar en movimiento, se lanza.
+- **Puño rápido:** golpea ruinas y enemigos.
+- **Construir:** el holograma sigue a tus dedos, girás la muñeca para rotarlo y pellizcás para apoyarlo.
+- **Poderes:** se elige uno en la terminal y se toca el suelo con el índice.
+- **Pellizcar con las dos manos:** mover, girar y agrandar la ciudad. Con una mano en el aire, arrastrarla.
 
 ## Código
 
-Sin compilación: `sim.js` es la simulación, `main.js` los gráficos y las manos. Probar con `npm test`, correr con `npm start`.
-El APK abre este mismo sitio directo en VR usando el navegador de las Quest; lo compila GitHub en la pestaña Actions.
+Sin compilación. `src/vox.js` mundo destructible, `src/phys.js` cuerpos rígidos, `src/game.js` reglas, `src/gfx.js` gráficos, `src/ui.js` terminal, `src/audio.js` música y efectos, `src/main.js` manos y bucle.
+Probar con `npm test`, correr con `npm start`. El APK abre este mismo sitio directo en las gafas; lo compila GitHub en la pestaña Actions.
+
+Tipografía Chakra Petch (OFL) y three.js (MIT).

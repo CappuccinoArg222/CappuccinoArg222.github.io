@@ -1,17 +1,19 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mano de Dios</title><meta name="description" content="Construí un mundo de bloques y cuidá tu colonia con las manos, en VR.">
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.png"><meta name="theme-color" content="#1b2230">
+<title>Mano de Dios: Yermo</title><meta name="description" content="Una ciudad en ruinas sobre tu mesa. Construí, defendé y destruí con tus manos, en realidad mixta.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.png"><meta name="theme-color" content="#0a1118">
 <script type="importmap">{"imports":{"three":"./vendor/three.min.js"}}</script>
 <style>
-*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;overflow:hidden;background:#9fd3f5;font-family:system-ui,sans-serif;color:#fff}canvas{display:block;touch-action:none}
-#start{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;background:#1b2230b8}
-h1{font-size:clamp(40px,9vw,84px);margin:0;line-height:1}p{margin:0;max-width:34em;font-size:18px;line-height:1.5}
-button{font:700 24px system-ui,sans-serif;padding:18px 34px;border:0;border-radius:14px;background:#e8a93a;color:#1b2230;cursor:pointer}button:disabled{opacity:.4}#flat{background:#303c58;color:#fff;font-size:18px}
-button:focus-visible{outline:4px solid #fff}#note{min-height:1.5em;color:#ffd97a}
-#panel canvas{position:fixed;left:12px;bottom:12px;width:min(440px,calc(100vw - 24px));border-radius:12px;cursor:pointer;touch-action:manipulation}
+@font-face{font-family:"Chakra Petch";font-weight:500;src:url(font/chakra-petch-latin-500-normal.woff2)}@font-face{font-family:"Chakra Petch";font-weight:700;src:url(font/chakra-petch-latin-700-normal.woff2)}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;overflow:hidden;background:#0a1118;font-family:"Chakra Petch",system-ui,sans-serif;color:#d9f6ff}canvas{display:block;touch-action:none}
+.full{position:fixed;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:16px;padding:clamp(24px,6vw,72px);background:linear-gradient(0deg,#0a1118 4%,#0a1118cc 38%,#0a111800 78%)}
+h1{font-size:clamp(52px,11vw,132px);line-height:.88;margin:0;color:#fff;letter-spacing:-.02em}h1 span{display:block;color:#ffb02e;font-size:.42em;letter-spacing:0;margin-top:.18em}p{margin:0;max-width:32em;font-size:19px;line-height:1.45}
+.row{display:flex;flex-wrap:wrap;gap:12px}button{font:700 21px "Chakra Petch",system-ui,sans-serif;padding:17px 30px;border:0;background:#27e6ff;color:#0a1118;cursor:pointer;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}button:hover{background:#fff}button:disabled{opacity:.35}#flat{background:#1d4152;color:#d9f6ff}button:focus-visible{outline:3px solid #ffb02e;outline-offset:-6px}#note{min-height:1.4em;color:#ff7db4}
+#panel{position:fixed;left:12px;bottom:12px;width:min(480px,calc(100vw - 24px))}#panel canvas{width:100%;touch-action:manipulation;cursor:pointer}#panel.min canvas{display:none}#toggle{font-size:15px;padding:8px 16px;margin-bottom:6px;background:#1d4152;color:#d9f6ff}
 </style></head><body>
-<div id="start"><h1>Mano de Dios</h1><p>Construí tu mundo de bloques y cuidá tu colonia desde el cielo, solo con las manos.</p>
-<button id="vr">Entrar en VR</button><button id="flat">Jugar en pantalla</button><p id="note" role="status"></p></div>
-<div id="panel"></div><script>addEventListener('error', e => { if (!window.juego) document.querySelector('#note').textContent = 'No pudo arrancar: ' + (e.message || 'falta un archivo') + '. Recargá la página o probá con otro navegador.'; }, true);</script>
-<script type="module" src="main.js"></script></body></html>
+<div id="start" class="full"><h1>Mano de Dios<span>Yermo</span></h1><p>Una ciudad en ruinas sobre tu mesa. Levantá una colonia, defendela de noche y rompé todo con los dedos.</p>
+<div class="row"><button id="vr">Entrar en realidad mixta</button><button id="flat">Jugar en pantalla</button></div><p id="note" role="status"></p></div>
+<div id="end" class="full" hidden><h1>Colonia perdida</h1><p>El Núcleo se apagó. La ciudad sigue ahí, esperando a otro grupo.</p><button id="again">Empezar de nuevo</button></div>
+<div id="panel" hidden><button id="toggle">Terminal</button></div>
+<script>addEventListener('error', e => { if (!window.juego) document.querySelector('#note').textContent = 'No pudo arrancar: ' + (e.message || 'falta un archivo') + '. Recargá la página o probá con otro navegador.'; }, true);</script>
+<script type="module" src="src/main.js"></script></body></html>
