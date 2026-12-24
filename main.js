@@ -302,7 +302,7 @@ function placeStage() { // acomoda la mesa frente a la cabeza, sentado o parado
 panel.position.set(-.54, 1.27, -.48); panel.lookAt(0, 1.62, 0); // stage todavía está en el origen
 $('#vr').onclick = enterVR; $('#flat').onclick = begin; $('#panel').append(cv); cv.hidden = true;
 if (!navigator.xr) $('#vr').disabled = true, $('#note').textContent = 'Este navegador no tiene VR. Abrí este mismo link en el navegador de tus Quest.';
-else navigator.xr.isSessionSupported('immersive-vr').then(ok => {
+else navigator.xr.isSessionSupported('immersive-vr').catch(() => false).then(ok => {
   if (!ok) { $('#vr').disabled = true; $('#note').textContent = 'No detecto gafas VR acá. Abrí este mismo link en el navegador de tus Quest.'; }
   else if (window.getDigitalGoodsService) enterVR(); // dentro del APK se entra directo a VR
 });
