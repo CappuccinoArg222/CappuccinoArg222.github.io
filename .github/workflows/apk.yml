@@ -1,0 +1,52 @@
+name: Compilar APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['apk/**', '.github/workflows/apk.yml']
+permissions: { contents: write, pages: write }
+concurrency: apk
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      N: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: node test.mjs
+      - name: Preparar herramientas de Meta
+        run: |
+          npm install --global @meta-quest/bubblewrap-cli@1.24.1
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0" > /dev/null || true
+          test -x "$ANDROID_HOME/build-tools/34.0.0/zipalign"
+          mkdir -p ~/.bubblewrap "$ANDROID_HOME/tools"
+          echo "{\"jdkPath\":\"$JAVA_HOME\",\"androidSdkPath\":\"$ANDROID_HOME\"}" > ~/.bubblewrap/config.json
+      - name: Compilar y firmar
+        run: |
+          python3 -m http.server 8000 & sleep 2
+          # La clave es nueva en cada compilación y no se guarda: el repo es público.
+          export BUBBLEWRAP_KEYSTORE_PASSWORD=$(openssl rand -hex 16); export BUBBLEWRAP_KEY_PASSWORD=$BUBBLEWRAP_KEYSTORE_PASSWORD
+          echo "::add-mask::$BUBBLEWRAP_KEYSTORE_PASSWORD"
+          mkdir "$RUNNER_TEMP/apk"; cd "$RUNNER_TEMP/apk"
+          jq --argjson n "$N" '.appVersionCode=$n | .appVersionName=($n|tostring)' "$GITHUB_WORKSPACE/apk/twa-manifest.json" > twa-manifest.json
+          keytool -genkeypair -keystore android.keystore -alias android -keyalg RSA -keysize 2048 -validity 20000 -storepass "$BUBBLEWRAP_KEYSTORE_PASSWORD" -keypass "$BUBBLEWRAP_KEY_PASSWORD" -dname "CN=Mano de Dios"
+          bubblewrap update --skipVersionUpgrade < /dev/null
+          bubblewrap build --skipPwaValidation < /dev/null
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs app-release-signed.apk | tee certs.txt
+          cp app-release-signed.apk "$GITHUB_WORKSPACE/mano-de-dios.apk"
+          FP=$(sed -n 's/.*SHA-256 digest: //p' certs.txt | head -1 | tr a-f A-F | sed 's/../&:/g; s/:$//')
+          [ ${#FP} = 95 ]; echo "FP=$FP" >> "$GITHUB_ENV"
+      - name: Autorizar esta firma en el sitio
+        run: |
+          mkdir -p .well-known; F=.well-known/assetlinks.json; [ -f $F ] || echo '[]' > $F
+          jq --arg fp "$FP" '[{relation:["delegate_permission/common.handle_all_urls"],target:{namespace:"android_app",package_name:"io.github.cappuccinoarg222.manodedios",sha256_cert_fingerprints:((.[0].target.sha256_cert_fingerprints // []) + [$fp])}}]' $F > t && mv t $F
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add $F; git commit -m "Autorizar firma del APK $N"; git pull --rebase; git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "::warning::No pude pedir la publicación del sitio; revisá Settings > Pages."
+      - name: Publicar descarga
+        run: gh release create "apk-$N" mano-de-dios.apk --title "Mano de Dios $N" --notes "Desinstalá la versión anterior antes de instalar esta." --target "$(git rev-parse HEAD)"
