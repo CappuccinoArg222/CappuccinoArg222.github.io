@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.cappuccinoarg222.manodedios",
+      "sha256_cert_fingerprints": [
+        "0D:76:07:1C:1D:98:96:91:69:E4:EA:24:54:80:82:FA:24:34:60:2E:68:03:62:D8:9D:DD:19:1D:DE:5A:B6:C1"
+      ]
+    }
+  }
+]
