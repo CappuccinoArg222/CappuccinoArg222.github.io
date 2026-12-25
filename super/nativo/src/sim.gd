@@ -894,6 +894,7 @@ func autoOrder(days := 1.4) -> bool:
 	for v in bills().values(): left -= v
 	var free: int = 14 - S.boxes.size(); var ps := []
 	for f in S.furn: free += Datos.FURN[f.k].get("rack", 0)
+	free = maxi(free, 6) # con la vereda llena de hallazgos igual se repone lo que falta
 	for p in products():
 		var q: float = (stockOf(p.id) + boxedOf(p.id)) / float(p.box)
 		if q < days: ps.append([q, p])

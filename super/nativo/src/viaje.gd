@@ -199,10 +199,14 @@ func nombre(b: Dictionary) -> String:
 func volver(bien: bool) -> Dictionary: # reparte lo que se trajo
 	var X: Dictionary = s.pa.X; var n := mochila.size()
 	if not bien: mochila = mochila.filter(func(_b): return azar() < .5); X.vida = 35.0
+	var junto := {}
 	for b in mochila:
-		if b.has("p"): s.dropBox(b.p, b.n)
+		if b.has("p"): junto[b.p] = junto.get(b.p, 0) + b.n
 		elif b.has("o"): X.mios.append(b.o)
 		else: X.semi[b.s] += b.n
+	for p in junto: # una caja por producto; si la vereda ya está llena se vende en el camino
+		if s.S.boxes.size() < 30: s.dropBox(p, junto[p])
+		else: s.earn(roundi(Datos.BY[p].cost * junto[p] * .6), false)
 	for q in ganado: X[q] += ganado[q]
 	if tiene: X.obj[k] = X.obj.get(k, 0) + 1
 	X.salio = s.S.day; X.exp[k] = X.exp.get(k, 0) + 1; s.stat("exped"); s.gain((60 if bien else 20) + s.S.lvl * 6); s.emit("boxes"); s.checkGoals()
