@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Súper Barrio VR</title><meta name="description" content="Manejá tu propio supermercado en realidad virtual, con mandos o con las manos.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.png"><meta name="theme-color" content="#1f4d3a">
+<script type="importmap">{"imports":{"three":"../vendor/three.min.js"}}</script>
+<style>
+@font-face{font-family:Lexend;font-weight:500;src:url(font/lexend-latin-500-normal.woff2)}@font-face{font-family:Lexend;font-weight:700;src:url(font/lexend-latin-700-normal.woff2)}@font-face{font-family:"Lilita One";src:url(font/lilita-one-latin-400-normal.woff2)}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%}body{margin:0;overflow:hidden;background:#1f4d3a;font:500 18px/1.45 Lexend,system-ui,sans-serif;color:#fbf6ea}canvas{display:block;touch-action:none;position:fixed;inset:0}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:16px;padding:clamp(22px,5vw,64px);padding-bottom:max(28px,env(safe-area-inset-bottom));background:linear-gradient(0deg,#173a2cf5 6%,#173a2cc0 42%,#173a2c00 74%)}
+h1{font:400 clamp(54px,12vw,128px)/.86 "Lilita One",sans-serif;margin:0;color:#f2b632;text-shadow:0 .05em 0 #d8432f}p{margin:0;max-width:34em}
+.row{display:flex;flex-wrap:wrap;gap:12px}button{font:700 19px Lexend,system-ui,sans-serif;padding:16px 26px;border:0;border-radius:14px;background:#d8432f;color:#fff;cursor:pointer}button:hover{filter:brightness(1.1)}button:disabled{opacity:.4;cursor:default}button:focus-visible{outline:3px solid #f2b632;outline-offset:3px}#flat{background:#fbf6ea;color:#1f4d3a}#note{min-height:1.4em;color:#ffd9a0;font-size:16px}
+#hud button{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));padding:14px 20px;background:#1f4d3aee}#hud #bd{bottom:92px;background:#c9382aee}#stick{position:fixed;left:20px;bottom:max(20px,env(safe-area-inset-bottom));width:112px;height:112px;border-radius:50%;background:#1f4d3a80;border:2px solid #fbf6ea60;touch-action:none;display:grid;place-items:center}#stick i{width:46px;height:46px;border-radius:50%;background:#fbf6ead0}
+@media (hover:hover){#stick{display:none}}
+</style></head><body>
+<div id="start"><h1>Súper Barrio</h1><p id="sub">Comprá, reponé, cobrá y hacé crecer tu supermercado. Con mandos o con tus propias manos.</p>
+<div class="row"><button id="vr">Entrar en realidad virtual</button><button id="flat">Probar en pantalla</button></div><p id="note" role="status"></p></div>
+<div id="hud" hidden><button id="bd" hidden>Soltar</button><button id="bt">Tableta</button><div id="stick" aria-label="Caminar"><i></i></div></div>
+<script>addEventListener('error', e => { if (!window.juego) document.querySelector('#note').textContent = 'No pudo arrancar: ' + (e.message || 'falta un archivo') + '. Recargá la página.'; }, true);</script>
+<script type="module" src="src/main.js"></script></body></html>
