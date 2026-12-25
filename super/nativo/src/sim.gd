@@ -15,12 +15,12 @@ func _init(save = null, seed_ := -1) -> void:
 	if seed_ >= 0: _rng.seed = seed_
 	else: _rng.randomize()
 	if save != null:
-		S = save
+		S = save; S.cos = S.get("cos", []).filter(func(e): return not e.d.has("box"))
 		for b in S.boxes:
 			if b.at != "f" and b.at != "r": floorBox(b)
 		pa = Paramo.new(self); pa.agendar()
 	else:
-		S = {"v": 1, "id": 100, "day": 1, "t": float(OPEN), "phase": "pre", "money": 35000, "xp": 0.0, "lvl": 1, "rep": 50.0, "lic": ["basico"], "exp": 0, "dep": 0, "furn": [], "boxes": [], "price": {}, "mk": {}, "staff": [], "upg": {}, "loans": [], "goals": [], "st": {}, "today": {}, "hist": [], "dirt": [], "wall": 0, "floor": 0, "event": null, "tut": 0, "tutd": 0, "orders": [], "truck": [], "won": false, "raidAt": 0, "raidBoss": false}
+		S = {"v": 1, "cos": [], "id": 100, "day": 1, "t": float(OPEN), "phase": "pre", "money": 35000, "xp": 0.0, "lvl": 1, "rep": 50.0, "lic": ["basico"], "exp": 0, "dep": 0, "furn": [], "boxes": [], "price": {}, "mk": {}, "staff": [], "upg": {}, "loans": [], "goals": [], "st": {}, "today": {}, "hist": [], "dirt": [], "wall": 0, "floor": 0, "event": null, "tut": 0, "tutd": 0, "orders": [], "truck": [], "won": false, "raidAt": 0, "raidBoss": false}
 		pa = Paramo.new(self)
 		for p in Datos.PROD: S.mk[p.id] = 1.0; S.price[p.id] = market(p)
 		add("caja", 6.5, -2, 3); add("gondola", 1, -7.75, 0); add("gondola", 3, -7.75, 0); add("gondola", .25, -4, 1)

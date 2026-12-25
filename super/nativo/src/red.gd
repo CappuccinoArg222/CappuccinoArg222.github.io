@@ -1,14 +1,14 @@
 extends RefCounted
 ## Jugar de a varios en el mismo wifi. Uno hace de anfitrión: su visor corre las reglas. Los demás tienen una copia: actúan sobre ella al instante y mandan
 ## solo lo que cambió (los números como diferencia, así dos pueden cobrar a la vez); el anfitrión junta todo y reparte. Sin servidores ni internet.
-const Robot := preload("res://src/robot.gd"); const Sim := preload("res://src/sim.gd"); const Datos := preload("res://src/datos.gd"); const Viaje := preload("res://src/viaje.gd")
-const PUERTO := 24817; const BUSCA := 24816; const VERSION := 1; const MAXI := 4 # VERSION cambia cuando cambian los mensajes o las reglas
-const VALE := ["_phase", "_items", "_pay", "_c", "_q", "_man", "_aim", "_choca", "_ag", "_inm", "_b", "_de", "_ult"] # claves de la sesión que los demás necesitan ver
-const MIO := ["vida", "arma"]; const LISTAS := ["furn", "boxes", "staff", "dirt", "cust", "foes", "ami", "fue", "sf", "sc", "sa"]
-const FIJO := ["apagon", "pico", "st", "t", "x", "z", "ang", "pul"] # números que se pisan en vez de sumarse
-const CALLA := ["layout", "items", "boxes", "tags", "dolor", "cae", "venda", "charla", "pista", "etiqueta", "llena", "botin", "voz", "despierta", "sombra", "pay", "thunder", "belt", "sin_nafta", "goalito"] # novedades que son de cada uno
-const TURNOS := ["cust", "foes", "S", "furn", "sf", "staff", "cust", "foes", "pa", "boxes", "sf", "ami", "cust", "foes", "X", "furn", "sc", "fue", "cust", "foes", "dirt", "sa", "sf", "sv"]
-const RAPIDO := {"cust": ["x", "z", "ang"], "staff": ["x", "z", "ang"], "foes": ["x", "z", "ang", "golpe", "hurt", "caida", "hunde"], "sf": ["x", "z", "ang", "golpe", "hurt", "caida", "hunde"]}
+const Robot := preload("res://src/robot.gd"); const Sim := preload("res://src/sim.gd"); const Datos := preload("res://src/datos.gd")
+const PUERTO := 24817; const BUSCA := 24816; const VERSION := 2; const MAXI := 4 # VERSION cambia cuando cambian los mensajes o las reglas
+const VALE := ["_phase", "_items", "_pay", "_c", "_q", "_man", "_aim", "_ag", "_inm", "_b", "_de", "_ult"] # claves de la sesión que los demás necesitan ver
+const MIO := ["vida", "arma"]; const LISTAS := ["furn", "boxes", "staff", "dirt", "cust", "foes", "ami", "fue", "sf", "cos"]
+const FIJO := ["apagon", "pico", "st", "t", "x", "y", "z", "ang", "pul", "du"] # números que se pisan en vez de sumarse
+const CALLA := ["layout", "items", "boxes", "tags", "dolor", "cae", "venda", "charla", "pista", "etiqueta", "llena", "botin", "despierta", "sombra", "pay", "thunder", "belt", "sin_nafta", "goalito", "manzana", "manzana_fuera"] # novedades que son de cada uno
+const TURNOS := ["cust", "foes", "cos", "S", "furn", "sf", "staff", "cos", "cust", "foes", "pa", "boxes", "sf", "cos", "ami", "cust", "foes", "X", "furn", "cos", "fue", "cust", "foes", "dirt", "cos", "sf"]
+const RAPIDO := {"cust": ["x", "z", "ang"], "staff": ["x", "z", "ang"], "foes": ["x", "z", "ang", "golpe", "hurt", "caida", "hunde"], "sf": ["x", "y", "z", "ang", "golpe", "hurt", "caida", "hunde"], "cos": ["x", "y", "z", "q"]}
 var g; var modo := ""; var yo := 0; var par: ENetMultiplayerPeer; var udp: PacketPeerUDP; var otros := {}; var S0 := {}; var turno := 0; var nfurn := 0; var hallados := {}; var error := ""; var _t := 0.0; var _tp := 0.0; var _barrido := []; var _tb := 0.0; var _saluda := 0.0; var _hh := {}; var enviados := 0
 func _init(main) -> void: g = main
 func activa() -> bool: return modo in ["anfitrion", "invitado"]
@@ -47,7 +47,7 @@ func _se_fue(i: int) -> void:
 	g.toast(otros[i].nombre + " se fue"); g.snd.suena("close"); var h: Variant = otros[i].get("cajas", []); otros.erase(i)
 	for b in g.sim.S.boxes:
 		if b.at == "h" and b.id in h: g.sim.floorBox(b) # la caja que tenía en la mano vuelve a la vereda
-	for f in g.sim.foes + (g.acc.sitio.foes if g.acc.sitio else []):
+	for f in g.sim.foes + g.ciu.foes:
 		if f.get("_ag") is String and f._ag == str(i): f.erase("_ag")
 	_reparte(["fue", i])
 func _aviso_red() -> void: # el anfitrión contesta a quien pregunta; el que busca pregunta a todo el wifi
@@ -97,8 +97,7 @@ func cuadro(dt: float) -> void:
 	for i in otros: _suaviza(otros[i], dt)
 	if modo == "anfitrion":
 		if otros.is_empty(): g.sim.otros = []; return
-		var l: String = g.acc.sitio.k if g.acc.peligro() else ""
-		g.sim.otros = otros.keys().filter(func(i): return otros[i].listo and otros[i].visto and otros[i].lugar == l and not otros[i].caido).map(func(i): return {"id": i, "p": Vector2(otros[i].cab.origin.x, otros[i].cab.origin.z), "ag": otros[i].ag})
+		g.sim.otros = otros.keys().filter(func(i): return otros[i].listo and otros[i].visto and otros[i].lugar == "" and not otros[i].caido).map(func(i): return {"id": i, "p": Vector2(otros[i].cab.origin.x, otros[i].cab.origin.z), "ag": otros[i].ag})
 	_cambios(TURNOS[turno]); turno = (turno + 1) % TURNOS.size()
 func _recibe(de: int, m: Array) -> void:
 	if modo == "anfitrion" and not otros.has(de) and m[0] != "hola": return
@@ -110,7 +109,6 @@ func _recibe(de: int, m: Array) -> void:
 			_todo(); _alta(de, m[2], m[3]); _manda(de, ["bien", S0, de, g.robot.nombre, g.robot.look, otros.keys().filter(func(i): return i != de).map(func(i): return [i, otros[i].nombre, otros[i].look]), [g.cabeza.x, g.cabeza.z]]); otros[de].listo = true
 			for i in otros:
 				if i != de: _manda(i, ["alta", de, otros[de].nombre, otros[de].look])
-			if g.acc.peligro(): _manda(de, ["sitio", g.acc.sitio.empaca()])
 			g.toast(otros[de].nombre + " entró a la partida"); g.snd.suena("chime")
 		"no":
 			if modo == "entrando": error = str(m[1]); cortar(); g.tableta.sucia = true
@@ -118,7 +116,9 @@ func _recibe(de: int, m: Array) -> void:
 			if modo != "entrando" or m.size() < 7 or not m[1] is Dictionary: return
 			modo = "invitado"; yo = m[2]; S0 = m[1]; _alta(0, m[3], m[4])
 			for o in m[5]: _alta(o[0], o[1], o[2])
-			g.entra_a_otra(_arma(S0), Vector2(m[6][0], m[6][1])); S0 = {}; _todo()
+			var en: Dictionary = S0.get("sf", {}); g.entra_a_otra(_arma(S0), Vector2(m[6][0], m[6][1]))
+			for e in en.values(): var q: Dictionary = dec(e.duplicate(true)); q._k = "sf"; g.ciu.foes.append(q)
+			S0 = {}; _todo()
 		"alta": _alta(m[1], m[2], m[3]); g.toast(otros[m[1]].nombre + " entró a la partida"); g.snd.suena("chime")
 		"fue", "chau":
 			if modo == "anfitrion": _se_fue(de)
@@ -144,31 +144,25 @@ func _recibe(de: int, m: Array) -> void:
 			if m[1] is int and m[1] != yo:
 				if modo == "anfitrion" and otros.has(m[1]): _manda(m[1], ["pila", m[1], m[2], de, otros[de].nombre])
 			elif Robot.es_pila(m[2]): g.recibe_pila(m[2], str(m[4]) if m.size() > 4 else (otros[de].nombre if otros.has(de) else "El anfitrión"))
-		"sitio": g.acc.entra_remoto(Viaje.desempaca(g.sim, m[1]))
-		"vuelve": g.acc.vuelve_remoto(m[1], m[2], m[3])
 		"cierre": g.tableta.sum = m[1]; g.tableta.sucia = true; g.pintar(); g.toast("Cerró el día\nMirá el resumen en la tableta")
 func _alta(i: int, n: Variant, look: Variant) -> void:
-	otros[i] = {"nombre": str(n).left(16), "look": Robot.mira_look(look), "listo": i == 0 or modo == "invitado", "visto": false, "lugar": "", "cab": Transform3D.IDENTITY, "manos": [null, null], "caido": false, "ag": false, "vivo": 1.0, "tiene": [null, null], "armas": ["", ""], "vida": 100.0, "moch": true, "cajas": []}
+	otros[i] = {"nombre": str(n).left(16), "look": Robot.mira_look(look), "listo": i == 0 or modo == "invitado", "visto": false, "alto": 1.6, "ruido": false, "lugar": "", "cab": Transform3D.IDENTITY, "manos": [null, null], "caido": false, "ag": false, "vivo": 1.0, "tiene": [null, null], "vida": 100.0, "moch": true, "cajas": []}
 func mi_look() -> void: # cambié de aspecto
 	if invitado(): _manda(1, ["look", yo, g.robot.nombre, g.robot.look])
 	elif hay(): _reparte(["look", 0, g.robot.nombre, g.robot.look])
 func da_pila(i: int, q: Dictionary) -> void:
 	if invitado(): _manda(1, ["pila", i, q])
 	else: _manda(i, ["pila", i, q, 0, g.robot.nombre])
-func todos_caidos() -> bool: # en una expedición se vuelve solo si no queda nadie en pie
-	return not hay() or not otros.values().any(func(o): return o.visto and not o.caido and g.acc.sitio != null and o.lugar == g.acc.sitio.k)
-
 # ---------- dónde está cada uno ----------
 func _pose() -> void:
 	if not hay(): return
-	var J := []; var T := []; var A := []; var K := []
+	var J := []; var T := []; var K := []
 	for p in g.P:
-		var H = p.hold; J.append(junta(p.J) if p.on else null); A.append(p.arma if g.acc.hay_pelea() and p.gun.visible else "")
-		if H and H.has("box"): T.append(["c", H.box.p, H.box.n]); K.append(H.box.id)
-		elif H and H.has("moch"): T.append(["e", H.moch[1].t, H.moch[1].c] if H.moch[1] is Dictionary else null)
-		elif H and H.has("p") and H.has("n"): T.append(["p", H.p, mini(H.n, 8)])
+		var H = p.hold; J.append(junta(p.J) if p.on else null)
+		if H and H.has("box"): K.append(H.box.id)
+		if H and p.fis and not H.has("cua") and not H.has("obj"): var d: Dictionary = {"box": {"p": H.box.p, "n": H.box.n, "id": 0}, "_ab": true} if H.has("box") else enc(H); T.append([d, p.fis.T.basis.get_rotation_quaternion(), p.fis.T.origin])
 		else: T.append(null)
-	var X: Dictionary = g.sim.pa.X; var m := ["p", yo, g.acc.sitio.k if g.acc.sitio else "", g.cam.global_position, g.cam.global_basis.get_rotation_quaternion(), J, T, A, [g.caido(), g.agachado(), g.moch.estado == "", g.ruido > 0], g.robot.nivel() if g.robot.resto >= 60 else g.robot.resto / 60 * .1, X.vida, K, atan2(-g.acc.mn.cuerpo.x, -g.acc.mn.cuerpo.z)]
+	var X: Dictionary = g.sim.pa.X; var m := ["p", yo, g.acc.sitio.k if g.acc.sitio else "", g.cam.global_position, g.cam.global_basis.get_rotation_quaternion(), J, T, g.cam.global_position.y - g.fis.pies, [g.caido(), g.agachado(), g.moch.estado == "", g.ruido > 0], g.robot.nivel() if g.robot.resto >= 60 else g.robot.resto / 60 * .1, X.vida, K, atan2(-g.acc.mn.cuerpo.x, -g.acc.mn.cuerpo.z)]
 	if invitado(): _manda(1, m, false, 2)
 	else: _reparte(m, 0, false, 2)
 static func junta(J: PackedVector3Array) -> Array: # 26 puntos en 78 bytes, relativos a la muñeca
@@ -183,12 +177,24 @@ static func separa(v: Variant) -> Variant:
 	for i in 26: J[i] = v[0] + Vector3(v[1][i * 3] - 128, v[1][i * 3 + 1] - 128, v[1][i * 3 + 2] - 128) * .0016
 	return J
 func _lee_pose(o: Dictionary, m: Array) -> void:
-	if not (m[3] is Vector3 and m[4] is Quaternion and m[5] is Array and m[5].size() == 2 and m[6] is Array and m[6].size() == 2 and m[7] is Array and m[7].size() == 2 and m[8] is Array and m[8].size() == 4 and m[3].is_finite() and m[4].is_normalized()): return
-	var nuevo: bool = not o.visto or o.lugar != m[2] or o.cab.origin.distance_to(m[3]) > 3; o.lugar = str(m[2]); o.dcab = Transform3D(Basis(m[4]), m[3]); o.dman = [separa(m[5][0]), separa(m[5][1])]; o.tiene = m[6]; o.armas = m[7]; o.caido = m[8][0] == true; o.ag = m[8][1] == true; o.moch = m[8][2] == true; o.vivo = clampf(float(m[9]), 0, 1); o.vida = float(m[10]); o.cajas = m[11] if m.size() > 11 and m[11] is Array else []; o.dgiro = float(m[12]) if m.size() > 12 else 0.0
+	if not (m[3] is Vector3 and m[4] is Quaternion and m[5] is Array and m[5].size() == 2 and m[6] is Array and m[6].size() == 2 and m[7] is float and m[8] is Array and m[8].size() == 4 and m[3].is_finite() and m[4].is_normalized()): return
+	var nuevo: bool = not o.visto or o.lugar != m[2] or o.cab.origin.distance_to(m[3]) > 3; o.lugar = str(m[2]); o.dcab = Transform3D(Basis(m[4]), m[3]); o.dman = [separa(m[5][0]), separa(m[5][1])]; o.tiene = m[6].map(_mano_ok); o.alto = clampf(m[7], .3, 2.5); o.ruido = m[8][3] == true; o.caido = m[8][0] == true; o.ag = m[8][1] == true; o.moch = m[8][2] == true; o.vivo = clampf(float(m[9]), 0, 1); o.vida = float(m[10]); o.cajas = m[11] if m.size() > 11 and m[11] is Array else []; o.dgiro = float(m[12]) if m.size() > 12 else 0.0
 	if nuevo: o.cab = o.dcab; o.manos = o.dman.duplicate(); o.giro = o.dgiro; o.visto = true
-	if m[8][3] == true and modo == "anfitrion":
-		if g.acc.peligro() and o.lugar == g.acc.sitio.k: g.acc.sitio.ruido = maxf(g.acc.sitio.ruido, .5)
-		elif o.lugar == "": g.sim.pa.vi.oye(.1)
+	if m[8][3] == true and modo == "anfitrion" and o.lugar == "": g.sim.pa.vi.oye(.1)
+func _mano_ok(q: Variant) -> Variant: # lo que otro dice que tiene en la mano: solo cosas que existen
+	if not q is Array or q.size() != 3 or not q[0] is Dictionary or not q[1] is Quaternion or not q[2] is Vector3 or not cosa_ok(q[0]): return null
+	return q
+func cosa_ok(d: Dictionary) -> bool:
+	if d.has("p"): return Datos.BY.has(d.p) and d.get("n", 1) is int
+	if d.has("box"): return d.box is Dictionary and Datos.BY.has(d.box.get("p")) and d.box.get("n") is int
+	if d.has("arma"): return d.arma is String and d.get("balas", 0) is int and g.acc.E.ARMAS.has(d.arma)
+	if d.has("mun") or d.has("cargador"): return g.robot.mun.has(d.get("mun", d.get("cargador"))) and d.get("n") is int
+	if d.has("pila"): return Robot.es_pila(d.pila)
+	if d.has("mod"): return Robot.MODS.has(d.mod)
+	if d.has("ant"): return g.acc.E.OBJ.has(d.ant)
+	if d.has("rod"): return d.rod is int
+	return g.fis.FORMA.keys().any(func(k): return d.has(k))
+func agarrada(_e: Dictionary) -> bool: return false # al agarrarla deja de estar suelta: no hace falta marcarla
 func _suaviza(o: Dictionary, dt: float) -> void:
 	if not o.visto: return
 	var k := 1 - exp(-dt * 20); o.cab = Transform3D(o.cab.basis.slerp(o.dcab.basis, k), o.cab.origin.lerp(o.dcab.origin, k)); o.giro = lerp_angle(o.giro, o.dgiro, k)
@@ -208,27 +214,24 @@ func en_caja(r: Dictionary) -> bool: # el anfitrión manda clientes a la caja do
 
 # ---------- el estado compartido, por partes ----------
 func vivo(k: String) -> Variant: # el objeto de verdad de cada parte
-	var s = g.sim; var pa = s.pa; var u = g.acc.sitio if g.acc.peligro() else null
+	var s = g.sim; var pa = s.pa
 	match k:
 		"furn", "boxes", "staff", "dirt": return s.S[k]
 		"cust": return s.cust
 		"foes": return s.foes
 		"ami": return pa.amigos
 		"fue": return pa.fuegos
-		"sf": return u.foes if u else []
-		"sc": return u.cofres if u else []
-		"sa": return u.aliados if u else []
+		"sf": return g.ciu.foes if g.ciu else []
+		"cos": return s.S.cos
 		"S": return s.S
 		"X": return pa.X
 		"pa": return {"apagon": pa.apagon, "pico": pa.pico, "golpes": pa.golpes, "cerrado": pa.cerrado, "_g": pa._g, "mascota": pa.mascota, "raid": s.raid, "bes": pa.vi.bes, "agu": pa.vi.agu}
-		"sv": return {"mochila": u.mochila, "ganado": u.ganado, "tiene": u.tiene, "bot": u.bot} if u else {}
 	return null
-func _vuelca(k: String, d: Dictionary) -> void: # "pa" y "sv" son variables sueltas: hay que escribirlas de vuelta
+func _vuelca(k: String, d: Dictionary) -> void: # "pa" son variables sueltas: hay que escribirlas de vuelta
 	var pa = g.sim.pa
 	if k == "pa":
 		pa.apagon = float(d.apagon); pa.pico = float(d.pico); pa.golpes = d.golpes; pa.cerrado = d.cerrado == true; pa._g = float(d._g); pa.mascota = d.mascota; g.sim.raid = d.raid; pa.vi.bes = d.bes; pa.vi.agu = d.agu
-	elif k == "sv" and g.acc.peligro(): var u = g.acc.sitio; u.mochila = d.mochila; u.ganado = d.ganado; u.tiene = d.tiene == true; u.bot = int(d.bot)
-func _tapa(k: String, c: String) -> bool: return (k == "S" and c in ["id", "px", "furn", "boxes", "staff", "dirt"]) or (k == "X" and c in MIO)
+func _tapa(k: String, c: String) -> bool: return (k == "S" and c in ["id", "px", "furn", "boxes", "staff", "dirt", "cos"]) or (k == "X" and c in MIO)
 func enc(v: Variant, prof := 0, ev := false, k := "") -> Variant: # copia plana: las referencias a personas, muebles y cajas van como {"$", "i"}
 	if v is Dictionary:
 		if prof > 0 and v.has("_k"): var r := {"$": v._k, "i": v.id}; return r.merged({"v": enc(v, 0, true)}) if ev else r
@@ -297,11 +300,13 @@ func _cambios(k: String, mandar := true) -> void: # lo que cambió acá desde la
 				if _hh.get(e.id) == h: continue
 				_hh[e.id] = h
 			elif k in RAPIDO and A.has(e.id): # la gente se mueve todo el tiempo: si no cambió nada más, se cuenta solo el movimiento
-				var h := hash([e.get("st"), e.get("say"), e.get("list"), e.get("cart"), e.get("mood"), e.get("bag"), e.get("warn"), e.get("fear"), e.get("aim"), e.get("work"), e.get("hp"), e.get("cut"), e.get("her"), e.get("lvl"), e.get("am"), e.get("alarm"), e.get("sienta"), e.get("saluda"), e.get("suc"), e.get("_b") != null, e.get("_ag"), e.get("_choca", 0.0) > 0, e.get("reg") != null, e.get("loot"), e.get("mov")])
+				var h := hash([e.get("st"), e.get("say"), e.get("list"), e.get("cart"), e.get("mood"), e.get("bag"), e.get("warn"), e.get("fear"), e.get("aim"), e.get("work"), e.get("hp"), e.get("cut"), e.get("her"), e.get("lvl"), e.get("am"), e.get("alarm"), e.get("sienta"), e.get("saluda"), e.get("suc"), e.get("_b") != null, e.get("_ag"), e.get("_choca", 0.0) > 0, e.get("reg") != null, e.get("loot"), e.get("mov"), e.get("l"), e.get("d"), e.get("du")])
 				if _hh.get(e.id) == h:
 					var a: Dictionary = A[e.id]
 					for c in RAPIDO[k]:
-						if absf(e.get(c, 0.0) - a.get(c, 0.0)) > .004: ops.append([["#%d" % e.id, c], 1, e[c]]); a[c] = e[c]
+						if c == "q":
+							if e.q is Quaternion and a.get("q") is Quaternion and e.q.angle_to(a.q) > .02: ops.append([["#%d" % e.id, c], 1, e[c]]); a[c] = e[c]
+						elif absf(e.get(c, 0.0) - a.get(c, 0.0)) > .004: ops.append([["#%d" % e.id, c], 1, e[c]]); a[c] = e[c]
 					continue
 				_hh[e.id] = h
 			var v: Dictionary = enc(e)
@@ -322,29 +327,27 @@ func _cambios(k: String, mandar := true) -> void: # lo que cambió acá desde la
 	else:
 		var v: Dictionary = enc(L, 0, false, k); var a: Dictionary = S0.get(k, {})
 		if not igual(a, v):
-			if k == "sv" and (a.is_empty() or v.is_empty()): pass # recién llegados o recién vueltos: eso viaja aparte
-			else: dif(a, v, [], ops, rel)
+			dif(a, v, [], ops, rel)
 			S0[k] = v
 	if ops.is_empty() or not mandar: return
 	if invitado(): _manda(1, ["d", k, ops], true, 1)
 	else: _reparte(["d", k, ops], 0, true, 1)
 func _todo() -> void: # deja la sombra igual a lo que hay, y a los que ya están les llega lo que falte
-	for k in LISTAS + ["S", "X", "pa", "sv"]:
+	for k in LISTAS + ["S", "X", "pa"]:
 		if hay() and modo == "anfitrion" and k != "furn": _cambios(k)
 		elif hay() and modo == "anfitrion":
 			for _i in vivo("furn").size() / 8 + 1: _cambios(k)
 		else: _cambios(k, false)
 func _aplica(k: Variant, ops: Variant, de_invitado: bool) -> void:
-	if not k is String or not (k in LISTAS or k in ["S", "X", "pa", "sv"]) or not ops is Array: return
+	if not k is String or not (k in LISTAS or k in ["S", "X", "pa"]) or not ops is Array: return
 	var L: Variant = vivo(k); var plano := false; var toca := {}
-	if k in ["sf", "sc", "sa", "sv"] and not g.acc.peligro(): return
 	if not de_invitado and not S0.has(k): S0[k] = {}
 	for q in ops:
 		if not q is Array or q.size() != 3 or not q[0] is Array: continue
 		var r: Array = q[0]; toca[str(r[-1]) if r.size() else "+"] = 1
 		if k in LISTAS and r.is_empty():
-			if q[1] == 3 and q[2] is Dictionary and q[2].has("id") and busca(k, q[2].id) == null: var e: Dictionary = dec(q[2]); e._k = k; _completa(k, e); L.append(e); plano = plano or k == "furn"
-			elif q[1] == 4: var e = busca(k, q[2]); if e != null: Sim.sacar(L, e); plano = plano or k == "furn"
+			if q[1] == 3 and q[2] is Dictionary and q[2].has("id") and busca(k, q[2].id) == null and (k != "cos" or (q[2].get("d") is Dictionary and (q[2].d.get("box") is Dictionary or cosa_ok(q[2].d)))): var e: Dictionary = dec(q[2]); e._k = k; _completa(k, e); L.append(e); plano = plano or k == "furn"
+			elif q[1] == 4: var e = busca(k, q[2]); if e != null: _adios(k, e); Sim.sacar(L, e); plano = plano or k == "furn"
 			if not de_invitado:
 				if q[1] == 3 and q[2] is Dictionary and q[2].has("id"): S0[k][q[2].id] = q[2]
 				elif q[1] == 4: S0[k].erase(q[2])
@@ -353,15 +356,17 @@ func _aplica(k: Variant, ops: Variant, de_invitado: bool) -> void:
 		if de_invitado: _pone(L, r, q[1], dec(q[2]), k)
 		else: _pone_local(k, L, r, q)
 		if k == "furn" and r[-1] in ["x", "z", "r"]: plano = true
-	if k in ["pa", "sv"]: _vuelca(k, L)
+	if k == "pa": _vuelca(k, L)
 	if de_invitado and k in ["furn", "cust"]: _ordena_filas()
 	if k == "furn": g.sucio = maxi(g.sucio, 1); g.cajero.sucia = true
-	if k == "boxes": g.sucio = maxi(g.sucio, 1)
+	if k == "boxes": g.sucio = maxi(g.sucio, 1); g.fis.sucia = true
 	if plano or (k == "S" and (toca.has("exp") or toca.has("dep"))): g.sim.layoutChanged(); g.clave = "" if k == "S" else g.clave; g.sucio = 2
 	if k == "S" and ops.any(func(q): return q[0].size() and q[0][0] == "price"): g.precios = true
 	if (k == "X" and ops.any(func(q): return q[0].size() and q[0][0] == "marca")) or (k == "S" and toca.has("day")): g.sim.pa.vi.etiqueta()
 	if k == "X" and ops.any(func(q): return q[0].size() and q[0][0] in ["pint", "cuad"]): g.deco.cargar()
 	g.tableta.sucia = true
+func _adios(k: String, e: Dictionary) -> void: # una cosa suelta que otro levantó: se va su cuerpo
+	if k == "cos" and e.get("_b"): e._b.queue_free(); e._b = null
 func _completa(k: String, e: Dictionary) -> void: # lo que las reglas dan por hecho en cada cosa nueva
 	if k == "furn": e._stand = {}; e._ch = {}
 static func _baja(L: Variant, c: Variant) -> Variant: # un paso adentro de la ruta
@@ -408,10 +413,10 @@ func _ordena_filas() -> void: # dos personas tocaron la misma cola a la vez: que
 		if r.get("_c") != null and r._c.st != "pay": r.erase("_c"); r.erase("_items"); r.erase("_pay"); r._phase = "idle"
 func _arma(T: Dictionary): # la partida del anfitrión, reconstruida acá
 	var S: Dictionary = T.S.duplicate(true); S.px = T.X.duplicate(true); S.id = 0
-	for k in ["furn", "boxes", "staff", "dirt"]: S[k] = []
+	for k in ["furn", "boxes", "staff", "dirt", "cos"]: S[k] = []
 	for e in T.furn.values(): S.furn.append(e.duplicate(true))
 	var s = Sim.new(S); s.remoto = true; s.idb = (randi() & 0xFFFFFF) << 20; var vieja = g.sim; g.sim = s # las referencias se buscan en la partida nueva
-	for k in ["boxes", "staff", "dirt", "cust", "foes", "ami", "fue"]:
+	for k in ["boxes", "staff", "dirt", "cust", "foes", "ami", "fue", "cos"]:
 		for e in T[k].values(): vivo(k).append(e.duplicate(true))
 	for k in LISTAS:
 		for e in vivo(k):

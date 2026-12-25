@@ -52,6 +52,8 @@ func comparar(t: String, L: Array) -> void:
 	await juntos("fin_" + t)
 	Engine.time_scale = 1.0
 
+func _cambia(k: String, v: Variant) -> Variant: # le pasa un valor al otro proceso y trae el suyo
+	var f := FileAccess.open("user://red_val_%s_%d" % [k, int(inv)], FileAccess.WRITE); f.store_var(v); f.close(); await juntos("val_" + k); var o: Variant = FileAccess.open("user://red_val_%s_%d" % [k, int(not inv)], FileAccess.READ).get_var(); await juntos("val2_" + k); return o
 func jugar() -> void:
 	while not g.jugando: await process_frame
 	await seg(.5); var s = g.sim; var S: Dictionary = s.S; g.opt.vig = 0; g.guardaT = -9999.0
@@ -75,7 +77,7 @@ func jugar() -> void:
 	await seg(.8); ok(f1.slots[0].n <= n0 - 6 and f1.slots[0].n >= n0 - 9, "seis productos menos entre los dos: de %d a %d" % [n0, f1.slots[0].n]); await juntos("c")
 	# una caja en la mano del invitado
 	var b: Dictionary
-	if inv: b = S.boxes[0]; s.take(b); g.P[0].hold = {"box": b}; g.P[0].on = true
+	if inv: b = S.boxes[0]; s.take(b); g.P[0].hold = {"box": b}
 	await seg(.7)
 	if not inv: ok(S.boxes[0].at == "h", "ve que el invitado agarró una caja")
 	await juntos("d")
@@ -107,25 +109,30 @@ func jugar() -> void:
 			for _i in 40:
 				if f.kind == "raider" and f.st != "down": s.hit(f, 3.0)
 	await espera(func(): return s.raid == null, "se termina el asalto", 20); await juntos("i")
-	if not inv: S.phase = "closed"; s.cust = []; s.pa.nocheT = -2.0; s.pa.X.salio = 0; s.spawnT = 1e9
+	if not inv: S.phase = "closed"; s.cust = []; s.pa.nocheT = -2.0; s.spawnT = 1e9
 	await espera(func(): return S.phase == "closed", "se cierra")
 	await comparar("súper", ["S", "X", "furn", "boxes", "staff", "dirt", "cust", "ami", "pa"])
-	# expedición pedida por el invitado
-	if inv: g.acc.viajar("farmacia")
-	await espera(func(): return g.acc.sitio != null and g.acc.sitio.k == "farmacia" and not g.acc.cambiando, "salen a la farmacia"); await seg(.6); var u = g.acc.sitio; await comparar("farmacia", ["sf", "sc"])
-	print("      ", N, ": ", u.foes.size(), " enemigos, ", u.cofres.size(), " cofres, ", u.G.region); ok(o == null or g.red.otros.values()[0].lugar == "farmacia", "el otro está en el mismo lugar")
-	if inv:
-		var c: Dictionary = u.cofres[0]; c.bot = {"p": "arroz", "n": 5}; u.abre(c, 3.0); await seg(.5)
-		for q in u.foes: s.hit(q, 99.0)
-	await espera(func(): return u.mochila.size() == 1 and u.cofres[0].ab >= 1, "lo que encuentra uno es de todos"); await espera(func(): return u.foes.all(func(q): return q.st == "down"), "caen los enemigos en los dos")
+	# la ciudad es la misma para los dos, y lo que hace uno lo ve el otro
+	var C := g.ciu.get_script() as GDScript; var bl: Vector2i = g.ciu.donde("hospital"); var ori: Vector3 = C.origen(bl); g.ciu.trae([ori + Vector3(26, 0, 18)], true); await seg(.3); var mz = g.ciu.M[bl]; await juntos("ciu")
+	var ed: Dictionary = mz.edif[0]; var ce: Dictionary = mz.cofres.filter(func(c): return c.l == 0 and c.it.size() > 0)[0]; await poner(ce.p.x + (.8 if inv else -1.6), ce.p.z + .6); g.fis.planta(Vector3(0, .03, 0)); await seg(.7)
+	ok(hash(mz.cofres.map(func(c): return [c.id, str(c.it)])) == int(await _cambia("sem", hash(mz.cofres.map(func(c): return [c.id, str(c.it)])))), "los dos tienen el mismo hospital, con lo mismo adentro")
+	await espera(func(): return g.ciu.foes.size() > 0, "hay enemigos en la ciudad"); var q0: int = S.cos.size(); await juntos("ciu2")
+	if inv: g.acc.abre_cofre(ce)
+	await espera(func(): return s.pa.X.ciu.abi.has(ce.id) and S.cos.size() >= q0 + ce.it.size(), "el invitado abre un mueble y los dos ven lo que cae"); await seg(1.2); await juntos("ciu3")
+	if inv: g.fis.crea({"bot": 1}, Transform3D(Basis.IDENTITY, g.cabeza + Vector3(0, -.3, 0)), Vector3(0, .5, 0)); g.fis.crea({"mun": "pistola", "n": 7}, Transform3D(Basis.IDENTITY, g.cabeza + Vector3(.2, -.3, 0)))
+	await espera(func(): return S.cos.any(func(e): return e.d.has("mun") and e.d.n == 7), "una cosa que suelta uno le aparece al otro"); await seg(1.5); var mu: Dictionary = S.cos.filter(func(e): return e.d.has("mun") and e.d.n == 7)[0]; ok(mu.y < 1.0, "y cae en los dos, al piso o arriba de un mueble: %.2f" % mu.y); await juntos("ciu4")
+	if not inv: g.levanta(g.P[1], mu)
+	await espera(func(): return not S.cos.any(func(e): return e.id == mu.id), "el anfitrión la levanta y desaparece del piso"); await juntos("ciu5")
+	if not inv: g.P[1].hold = null; g.ciu.foes = g.ciu.foes.slice(0, 1)
+	await espera(func(): return g.ciu.foes.size() == 1, "queda un enemigo"); await juntos("ciu6")
+	if inv: s.hit(g.ciu.foes[0], 99.0)
+	await espera(func(): return g.ciu.foes.is_empty() or g.ciu.foes[0].st == "down", "el invitado lo mata y el otro lo ve caer"); await comparar("ciudad", ["X", "S"]); g.fis.planta(Vector3.ZERO); await poner(3.0 if inv else 5.0, -4.0)
 	await juntos("j")
 	if inv: g.robot.apagado = true; s.pa.X.vida = 0.0
 	await seg(.6)
-	if not inv: ok(g.red.otros.values()[0].caido and g.acc.sitio != null, "ve al compañero apagado y siguen ahí"); g.red.da_pila(g.red.otros.keys()[0], Robot.nueva("comun"))
+	if not inv: ok(g.red.otros.values()[0].caido, "ve al compañero apagado"); g.red.da_pila(g.red.otros.keys()[0], Robot.nueva("comun"))
 	else: await espera(func(): return not g.caido(), "revive con la pila que le puso el otro")
 	await juntos("k")
-	if inv: g.acc.volver(true)
-	await espera(func(): return g.acc.sitio == null, "vuelven los dos"); await seg(.5); ok(S.boxes.any(func(q): return q.p == "arroz" and q.n == 5), "llegó la caja de arroz de la expedición"); await juntos("l")
 	if inv: g.cerrar_dia()
 	await espera(func(): return S.day == 2 and S.phase == "pre", "cierran el día: día %d" % S.day); await seg(.6)
 	if not inv: S.raidAt = 0

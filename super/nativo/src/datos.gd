@@ -32,7 +32,7 @@ static func ent(v: Variant) -> Variant: # JSON trae todo con decimales
 
 static func cargar() -> void:
 	X = ent(JSON.parse_string(FileAccess.get_file_as_string("res://datos/datos.json")))
-	LIC = X.LIC; PROD = X.PROD; FURN = X.FURN; EXP = X.EXP; DEPO = X.DEPO; ROLES = X.ROLES; NAMES = X.NAMES; UPG = X.UPG; WALLS = X.WALLS; FLOORS = X.FLOORS; LOANS = X.LOANS; EVENTS = X.EVENTS; GOALS = X.GOALS; TUT = X.TUT; STORE = X.STORE
+	X.TUT = [["Agarrá una caja de la vereda", "Acercá la mano y apretá el botón de agarre, o cerrá el puño."], ["Reponé una góndola", "Apoyá la caja en un estante y apretá el gatillo. Con las manos, esperá."], ["Revisá los precios", "Menú, Negocio, Precios. Caro vende menos."], ["Abrí el súper", "Tocá el cartel CERRADO junto a la puerta."], ["Cobrale a un cliente", "Atrás de la caja, pasá cada producto por el lector."], ["Comprá mercadería", "Menú, Negocio, Comprar. Llega en camión a la vereda."], X.TUT[6]]; LIC = X.LIC; PROD = X.PROD; FURN = X.FURN; EXP = X.EXP; DEPO = X.DEPO; ROLES = X.ROLES; NAMES = X.NAMES; UPG = X.UPG; WALLS = X.WALLS; FLOORS = X.FLOORS; LOANS = X.LOANS; EVENTS = X.EVENTS; GOALS = X.GOALS; TUT = X.TUT; STORE = X.STORE
 	for k in Extra.FURN: FURN[k] = Extra.FURN[k].duplicate(true)
 	GOALS.append_array(Extra.GOALS)
 	for p in PROD: BY[p.id] = p

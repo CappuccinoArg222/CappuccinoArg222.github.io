@@ -7,8 +7,8 @@ const Gente := preload("res://src/gente.gd")
 const HI := 3.2; const ZB := 8.0 # por dónde camina la bestia
 var mallas := {}; var tex := {}; var mats := {}; var t := 0.0; var gente: Gente; var cerca := {}; var lejos := {}; var dyn := {}; var muebles := {}; var vidrios := {}
 var tags: Lote; var suciedad: Lote; var contacto: Lote; var lamp: Lote; var foco: Lote; var torreta: Lote; var rayoL: Lote; var chispaL: Lote; var cuervo: Lote; var mula: Lote; var pata: Lote
-var cascara: Node3D; var pisoM: MeshInstance3D; var puertas := []; var abierto := []; var camion: MeshInstance3D; var nave: Node3D; var haz: Node3D; var ventilador: MeshInstance3D; var neon: ShaderMaterial; var hojas := []; var globos := []; var cos_ := {}; var sangreL: Lote; var gotaL: Lote; var fuegoL: Lote; var manchas := []; var gotas := []; var gore := true; var sitio: Node3D; var viaje = null; var apag := 0.0; var pers := 0.0; var alza := 0.0; var bombas := []; var barrioN := -1; var fuegosM: Node3D; var barrioH: Node3D; var calle_ := []; var visibles := {}; var foco_ := Vector4(); var cielo_ := []; var escombros: MeshInstance3D; var lapiz: SubViewport; var focoD := Vector4(0, 0, -1, 0)
-var rayos := []; var chispas := []; var vuelos := []; var dk := 0.0; var fuera := 9.0; var tormenta := 0.0; var alarma := 0.0; var destello := 0.0; var trueno := 0.0; var inNeon := []; var cuad: ArrayMesh; var suelo: ArrayMesh; var fuente: FontFile
+var cascara: Node3D; var pisoM: MeshInstance3D; var puertas := []; var abierto := []; var camion: MeshInstance3D; var nave: Node3D; var haz: Node3D; var ventilador: MeshInstance3D; var neon: ShaderMaterial; var globos := []; var cos_ := {}; var sangreL: Lote; var gotaL: Lote; var fuegoL: Lote; var manchas := []; var gotas := []; var gore := true; var sitio: Node3D; var viaje = null; var apag := 0.0; var pers := 0.0; var alza := 0.0; var bombas := []; var barrioN := -1; var barrioH: Node3D; var visibles := {}; var foco_ := Vector4(); var cielo_ := []; var piso_y := 0.0; var humoL: Lote; var holL: Lote; var agujeros := []; var nubes := []; var ocultos := {}; var _lej := false; var lapiz: SubViewport; var focoD := Vector4(0, 0, -1, 0)
+var medidas := {}; var rayos := []; var chispas := []; var vuelos := []; var dk := 0.0; var fuera := 9.0; var tormenta := 0.0; var alarma := 0.0; var destello := 0.0; var trueno := 0.0; var inNeon := []; var cuad: ArrayMesh; var suelo: ArrayMesh; var fuente: FontFile
 
 static func rnd(s: float) -> float: var x := sin(s * 127.1) * 43758.5453; return x - floorf(x)
 static func pos(x: float, y: float, z: float, ry := 0.0, sx := 1.0, sy := 1.0, sz := 1.0) -> Transform3D:
@@ -45,28 +45,31 @@ func cargar(paso: Callable) -> void:
 	await paso.call("Armando góndolas oxidadas…"); a = leer("mallas")
 	for k in a[0]:
 		if not (k.begins_with("gente.") or k.begins_with("mueble.") or k.begins_with("vidrio.")): mallas[k] = malla(a[0][k], a[1])
-	for n in ["personas", "muebles", "cosas", "cosas2", "robots"]:
+	for n in ["personas", "muebles", "cosas", "cosas2", "robots", "ciudad", "armas"]:
 		a = leer(n)
 		for k in a[0]: mallas[k] = malla(a[0][k], a[1])
+	for k in mallas:
+		if k.begins_with("c_"): medidas[k] = mallas[k].get_aabb()
 	await paso.call("Lijando los relieves…"); a = leer("relieves"); var capas: Array[Image] = []
 	for i in 8: var im := Image.new(); im.load_png_from_buffer(a[1].slice(a[0]["d%d" % i][0], a[0]["d%d" % i][0] + a[0]["d%d" % i][1])); im.generate_mipmaps(); capas.append(im)
 	var rel := Texture2DArray.new(); rel.create_from_images(capas); RenderingServer.global_shader_parameter_set("detalle", rel); tex.relieves = rel; tex.sangre = a[1].slice(a[0].sangre[0], a[0].sangre[0] + a[0].sangre[1])
 	var vc := Image.new(); vc.load_png_from_buffer(tex.colores); vc.convert(Image.FORMAT_RGBA8); var nc := Image.create_empty(100, 2, false, Image.FORMAT_RGBA8); nc.blit_rect(vc, Rect2i(0, 0, vc.get_width(), 2), Vector2i.ZERO); tex.colores = ImageTexture.create_from_image(nc) # dos lugares más: marca propia y producto de la fecha
 	await paso.call("Levantando la calle…")
 	cuad = cuadro([Vector3(-.5, -.5, 0), Vector3(.5, -.5, 0), Vector3(.5, .5, 0), Vector3(-.5, .5, 0)], [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]); suelo = cuadro([Vector3(-.5, 0, .5), Vector3(.5, 0, .5), Vector3(.5, 0, -.5), Vector3(-.5, 0, -.5)], [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)])
-	mats = {"solido": mat("solido"), "movil": mat("movil"), "vidrio": mat("vidrio", {}, 5), "brillo": mat("brillo"), "producto": mat("producto", {"atlas": textura("atlas"), "colores": textura("colores")}), "gente": mat("gente"), "pared": mat("solido", {"viejo": 1.0}), "calle": mat("solido")}
+	a = leer("texciu"); var ti := Image.new(); ti.load_png_from_buffer(a[1]); ti.convert(Image.FORMAT_RGBA8); var ci: Array[Image] = []
+	for i in 16: var im := ti.get_region(Rect2i(0, i * 64, 64, 64)); im.generate_mipmaps(); ci.append(im)
+	var tc := Texture2DArray.new(); tc.create_from_images(ci)
+	mats = {"manzana": mat("manzana", {"t": tc}), "solido": mat("solido"), "movil": mat("movil"), "vidrio": mat("vidrio", {}, 5), "brillo": mat("brillo"), "producto": mat("producto", {"atlas": textura("atlas"), "colores": textura("colores")}), "gente": mat("gente"), "pared": mat("solido", {"viejo": 1.0}), "calle": mat("solido")}
 	for k in mallas:
 		if k.begins_with("forma."): var n: String = k.substr(6); cerca[n] = Lote.new(self, mallas[k], mats.producto); lejos[n] = Lote.new(self, mallas["lejos." + n], mats.producto); dyn[n] = Lote.new(self, mallas[k], mats.producto)
 		elif k.begins_with("mueble."): muebles[k.substr(7)] = Lote.new(self, mallas[k], mats.solido) # "gondola" y "gondola.l", la versión lejana
 		elif k.begins_with("vidrio."): vidrios[k.substr(7)] = Lote.new(self, mallas[k], mats.vidrio)
 	sangreL = Lote.new(self, suelo, mat("sangre", {"t": textura("sangre")}, 2)); gotaL = Lote.new(self, _gota(), mat("gota")); fuegoL = Lote.new(self, cuadro([Vector3(-.5, 0, 0), Vector3(.5, 0, 0), Vector3(.5, 1, 0), Vector3(-.5, 1, 0)], [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]), mat("fuego", {}, 11))
+	humoL = Lote.new(self, cuad, mat("humo", {"t": textura("sombra")}, 13)); holL = Lote.new(self, cuad, mat("calco", {"t": textura("sombra")}, 2))
 	tags = Lote.new(self, cuad, mat("etiqueta")); suciedad = Lote.new(self, suelo, mat("calco", {"t": textura("mancha")}, 2)); contacto = Lote.new(self, suelo, mat("calco", {"t": textura("sombra2"), "fuerza": .55}, 1))
 	gente = Gente.new(self, mallas, mats.gente, mat("calco", {"t": textura("sombra")}, 3), suelo, mats.movil); gente.sangra = sangrar
 	lamp = Lote.new(self, mallas.lampara, mat("lampara")); foco = Lote.new(self, mallas.foco, mat("lampara", {"foco": 1.0})); torreta = Lote.new(self, mallas.torreta, mats.movil); rayoL = Lote.new(self, mallas.rayo, mats.brillo); chispaL = Lote.new(self, mallas.chispa, mats.brillo); cuervo = Lote.new(self, mallas.cuervo, mats.brillo); mula = Lote.new(self, mallas.mula, mats.movil); pata = Lote.new(self, mallas.pata, mats.movil)
-	escombros = pieza(mallas.escombros, mats.calle); calle_ = [escombros, pieza(mallas.calle, mats.calle), pieza(mallas.noche, mat("noche")), pieza(mallas.charcos, mat("charco", {}, 1))]; camion = pieza(mallas.camion, mats.movil); camion.visible = false; nave = Node3D.new(); add_child(nave); pieza(mallas.nave, mats.movil, nave); haz = pieza(mallas.haz, mat("haz", {"foco": 1.0}, 9), nave); haz.position = Vector3(.8, -2.3, 0)
-	for e in Datos.X.carteles:
-		var m := cartel(e, self)
-		if e.glow: hojas.append(m)
+	camion = pieza(mallas.camion, mats.movil); camion.visible = false; nave = Node3D.new(); add_child(nave); pieza(mallas.nave, mats.movil, nave); haz = pieza(mallas.haz, mat("haz", {"foco": 1.0}, 9), nave); haz.position = Vector3(.8, -2.3, 0)
 	for i in 2:
 		var e: Dictionary = Datos.X.abierto[i].merged({"glow": 1}); var o := Node3D.new(); add_child(o); abierto.append(o); cartel(e, o); var b: MeshInstance3D = o.get_child(0).duplicate(); o.add_child(b); b.transform = Transform3D(Basis(Vector3.UP, PI) * b.transform.basis, b.position - Vector3(0, 0, .02))
 	for i in 2: var o := Node3D.new(); add_child(o); o.position = Vector3(4, 0, .05); pieza(mallas["puerta%d" % i], mats.movil, o); pieza(mallas["puertav%d" % i], mats.vidrio, o); puertas.append(o)
@@ -83,10 +86,7 @@ func _cielo() -> void:
 			var a := k / 48.0 * TAU; P.append_array([Vector3(sin(a) * r, h / 2, cos(a) * r), Vector3(sin(a) * r, -h / 2, cos(a) * r)]); U.append_array([Vector2(k / 48.0, 0), Vector2(k / 48.0, 1)])
 			if k < 48: var q := k * 2; I.append_array([q, q + 2, q + 1, q + 1, q + 2, q + 3])
 		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_INDEX] = I; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); cielo_.append(pieza(m, mat("ciudad", {"t": textura("ciudad%d" % i), "lejos": [.62, .38][i]}, -8 + i))); cielo_[-1].position = Vector3(8, h / 2 - 2, 0)
-	var f := Lote.new(self, cuadro([Vector3(-.5, 0, 0), Vector3(.5, 0, 0), Vector3(.5, 1, 0), Vector3(-.5, 1, 0)], [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]), mat("fuego", {}, 11)); f.begin()
-	fuegosM = f.mi
-	for e in Datos.X.fuegos: f.push(Transform3D(Basis.IDENTITY, Vector3(e[0], e[1], e[2])), 1, 1, 1, e[3], e[4], e[5], fposmod(e[0], 10))
-	f.end(); var a := []; a.resize(Mesh.ARRAY_MAX); var P := PackedVector3Array()
+	var a := []; a.resize(Mesh.ARRAY_MAX); var P := PackedVector3Array()
 	for i in 420: P.append(Vector3(rnd(i * 5.1), rnd(i * 5.1 + 1.7), rnd(i * 5.1 + 3.4)) * 14)
 	a[Mesh.ARRAY_VERTEX] = P; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, a); m.custom_aabb = Lote.VACIO; pieza(m, mat("ceniza", {}, 12)).name = "Ceniza"
 
@@ -167,13 +167,16 @@ static func cinta(r: Dictionary, i: int, listo: bool) -> Vector3: # lugar de cad
 
 # ---------- efectos ----------
 func rayo(a: Vector3, b: Vector3, c := Color(1, .55, .15)) -> void: rayos.append({"a": a, "b": b, "t": 0.0, "d": maxf(.04, a.distance_to(b) / 26), "c": c})
-func chispazo(p: Vector3, n := 14, c := Color(1, .6, .2), v := 2.6) -> void:
+func chispazo(p: Vector3, n := 14, c := Color(1, .6, .2), v := 2.6, e := .5) -> void:
 	for i in n:
-		if chispas.size() < 120: chispas.append([p, Vector3((randf() - .5) * v, randf() * v, (randf() - .5) * v), .35 + randf() * .5, c])
+		if chispas.size() < 120: chispas.append([p, Vector3((randf() - .5) * v, randf() * v, (randf() - .5) * v), .35 + randf() * .5, c, e])
 
 # ---------- por cuadro ----------
-func cuadrar(sim: Sim, dt: float, ojo: Vector3, mira: Vector3, manos: Callable) -> void:
-	t += dt; var S := sim.S; Gente.fecha = sim.pa.vi.fecha()
+func cuadrar(sim: Sim, dt: float, ojo: Vector3, mira: Vector3, manos: Callable, lej := false, den := 0.0, ciu = null, arm = null) -> void:
+	t += dt; var S := sim.S; Gente.fecha = sim.pa.vi.fecha(); RenderingServer.global_shader_parameter_set("estilo", Vector4(ojo.x, ojo.y, ojo.z, estilo))
+	for i in cielo_.size(): cielo_[i].position.x = ojo.x; cielo_[i].position.z = ojo.z; cielo_[i].visible = den < .99 or ojo.z > 0
+	if lej != _lej: _lejos(lej)
+	if lej: _afuera(sim, dt, ojo, mira, manos, den, ciu, arm); return
 	for k in dyn: dyn[k].begin()
 	for r in sim.regs():
 		var its: Array = r.get("_items", [])
@@ -189,7 +192,7 @@ func cuadrar(sim: Sim, dt: float, ojo: Vector3, mira: Vector3, manos: Callable) 
 	for s in S.staff:
 		if s.get("_b") and s.has("_g"): var a: float = s._g.a; caja(dyn, s._b, pos(s._g.x + sin(a) * .36, .95, s._g.z + cos(a) * .36, a, .52, .32, .4), true)
 	for k in dyn: dyn[k].end()
-	gente.cuadrar(sim, dt, ojo, mira, sim.pa.amigos + ([sim.pa.mascota] if sim.pa.mascota else [])); _paramo(sim, dt, ojo); var gi := 0
+	gente.cuadrar(sim, dt, ojo, mira, sim.pa.amigos + ([sim.pa.mascota] if sim.pa.mascota else []) + _otros(ciu)); _paramo(sim, dt, ojo); var gi := 0
 	for c in sim.cust + sim.pa.amigos + S.staff:
 		if c.get("say", "") and gi < 9 and Vector2(c.x - ojo.x, c.z - ojo.z).length() < 11:
 			var g: Label3D = globos[gi]; gi += 1; g.text = c.say; g.position = Vector3(c._g.x, c._g.h + .22, c._g.z) if c.has("_g") else Vector3(c.x, 1.9, c.z); g.outline_modulate = Color("#8f3320") if ["caro", "No hay", "voy", "demora"].any(func(w): return w in c.say) else Color("#2b2a22"); g.modulate.a = minf(1, c.get("sayT", 1.0) * 2); g.visible = true
@@ -202,8 +205,6 @@ func cuadrar(sim: Sim, dt: float, ojo: Vector3, mira: Vector3, manos: Callable) 
 		for c in l:
 			if c.get("st") != "down" and absf(c.x - 4) < 1.6 and absf(c.z) < 1.7: hay = true
 	var ve_calle := ojo.z > -.4 or mira.z > -.82 # de espaldas a la vidriera no hace falta dibujar la calle
-	for c in calle_: c.visible = ve_calle
-	if sim.pa.X.barrio > 0: escombros.visible = false # la primera obra limpia la calle
 	if barrioH: barrioH.visible = ve_calle and ojo.z > -6
 	dk = lerpf(dk, 1.0 if hay else 0.0, 1 - exp(-dt * 6)); puertas[0].position.x = 4 - .49 - dk * .9; puertas[1].position.x = 4 + .49 + dk * .9
 	camion.visible = S.truck.size() > 0 or fuera < 6
@@ -212,7 +213,55 @@ func cuadrar(sim: Sim, dt: float, ojo: Vector3, mira: Vector3, manos: Callable) 
 	torreta.begin()
 	for f in S.furn:
 		if f.k == "torreta" and not f.get("_hide"): f._ta = f._aim if f.get("_aim") != null else f.get("_ta", 0.0) + dt * .4; torreta.push(pos(f.x, 0, f.z, f._ta))
-	torreta.end(); efectos(dt); abierto[0].visible = S.phase != "open"; abierto[1].visible = S.phase == "open"; ventilador.rotation.z = t * 1.8 * (1 - apag); _ambiente(sim, dt, ojo)
+	torreta.end(); efectos(dt); abierto[0].visible = S.phase != "open"; abierto[1].visible = S.phase == "open"; ventilador.rotation.z = t * 1.8 * (1 - apag); _ambiente(sim, dt, ojo); _luces(ciu, ojo, den, arm)
+var estilo := 1.0
+func _otros(ciu) -> Array: # los de la ciudad que están en el mismo piso
+	if ciu == null: return []
+	var v = get_parent().acc.amb.v; return ciu.foes.filter(func(f): return absf(f.y - piso_y) < 2.4 or f.has("esc")) + ([v] if v else [])
+func _lejos(v: bool) -> void: # del súper no se ve nada: no se dibuja
+	_lej = v
+	if v:
+		ocultos = {}; var q := quedan() + cielo_ + [get_node("Ceniza"), nave, humoL.mi, holL.mi, cuervo.mi]
+		for c in get_children():
+			if c is Node3D and not c in q and not c.is_in_group("ciudad"): ocultos[c] = c.visible; c.visible = false
+	else:
+		for c in ocultos:
+			if is_instance_valid(c): c.visible = ocultos[c]
+func _afuera(sim: Sim, dt: float, ojo: Vector3, mira: Vector3, manos: Callable, den: float, ciu, arm) -> void:
+	for k in dyn: dyn[k].begin()
+	manos.call(dyn)
+	for k in dyn: dyn[k].end()
+	gente.cuadrar(null, dt, ojo, mira, _otros(ciu)); _charcos(null, ciu.foes); efectos(dt); _ambiente(sim, dt, ojo); _luces(ciu, ojo, den, arm); fuegoL.begin(); fuegoL.end()
+	for g in globos: g.visible = false
+	RenderingServer.global_shader_parameter_set("modo", Vector4(den, 0, 0, 1.0 if ciu.adentro != null and ciu.adentro[0].has("paz") else 0.0))
+func _luces(ciu, ojo: Vector3, den: float, arm) -> void: # adentro de un edificio alumbran sus lámparas; el fogonazo le gana a todo
+	if ciu == null: return
+	get_node("Ceniza").visible = den < .5; var G := RenderingServer
+	if den > .02 or _lej:
+		var ref: bool = ciu.adentro != null and ciu.adentro[0].has("paz")
+		for i in 4:
+			var e: Array = ciu.luces[i] if i < ciu.luces.size() else [Vector3(0, -50, 0), Color.BLACK, 0.0]; var fl: float = 1.0 if ref or sin(t * (19 + i * 3.7) + e[0].x) * sin(t * (2.3 + i) + e[0].z) < .75 else .2
+			G.global_shader_parameter_set("neon%d" % i, Vector4(e[0].x, e[0].y, e[0].z, e[2] * fl * (2.4 if ref else 1.25))); G.global_shader_parameter_set("tinte%d" % i, Vector4(e[1].r, e[1].g, e[1].b, 0))
+		_tin = true
+	elif _tin:
+		_tin = false
+		for i in 4: G.global_shader_parameter_set("tinte%d" % i, ProjectSettings.get_setting("shader_globals/tinte%d" % i).value)
+	if arm and arm.fogon > 0: G.global_shader_parameter_set("neon3", Vector4(arm.fogonP.x, arm.fogonP.y, arm.fogonP.z, 9.0 * arm.fogon / .06)); G.global_shader_parameter_set("tinte3", Vector4(arm.fogonC.r, arm.fogonC.g, arm.fogonC.b, 0)); _tin = true
+var _tin := false
+func dibuja_humo(l: Array, fogon: float, p: Vector3, c: Color, cam: Basis) -> void: # humo, polvo y la llamarada del caño
+	humoL.begin()
+	for h in l + nubes: var k: float = h[2] / h[3]; var s: float = .05 + k * (.42 if h.size() < 5 else .8); humoL.push(Transform3D(cam * Basis.from_scale(Vector3.ONE * s), h[0]), .62, .62, .6, (1 - k) * (.42 if h.size() < 5 else .6))
+	if fogon > 0:
+		for i in 3: var s := randf_range(.10, .22) * (1.0 if i else 1.5); humoL.push(Transform3D(cam * Basis(Vector3.BACK, randf() * TAU) * Basis.from_scale(Vector3(s, s * (.35 if i else 1.0), s)), p), c.r * 3, c.g * 3, c.b * 3, .95)
+	humoL.end()
+func nube(p: Vector3, v: Vector3) -> void: # polvo del matafuego
+	if nubes.size() < 70: nubes.append([p, v + Vector3(randf() - .5, randf() * .3, randf() - .5), 0.0, randf_range(.7, 1.3), 1])
+func agujero(p: Vector3, n: Vector3) -> void: # marca de bala en la pared
+	agujeros.append(Transform3D(Basis.looking_at(-n, Vector3.UP if absf(n.y) < .9 else Vector3.RIGHT).scaled(Vector3.ONE * .075), p + n * .006))
+	if agujeros.size() > 60: agujeros.pop_front()
+	holL.begin()
+	for q in agujeros: holL.push(q, .02, .02, .02)
+	holL.end()
 func efectos(dt: float) -> void:
 	rayoL.begin()
 	for b in rayos.duplicate():
@@ -220,8 +269,10 @@ func efectos(dt: float) -> void:
 		if b.t >= 1: Sim.sacar(rayos, b); chispazo(b.b, 7, b.c); continue
 		var o: Vector3 = b.a.lerp(b.b, b.t); rayoL.push(Transform3D(Basis.looking_at(b.b - b.a, Vector3.UP if absf((b.b - b.a).normalized().y) < .98 else Vector3.RIGHT), o), b.c.r * 1.6, b.c.g * 1.6, b.c.b * 1.6)
 	rayoL.end(); chispaL.begin(); chispas = chispas.filter(func(p): p[2] -= dt; return p[2] > 0)
-	for p in chispas: p[1].y -= 7 * dt; p[0] += p[1] * dt; p[0].y = maxf(.02, p[0].y); var s := minf(1.4, p[2] * 4); chispaL.push(pos(p[0].x, p[0].y, p[0].z, 0, s, s, s), p[3].r, p[3].g, p[3].b)
+	for p in chispas: p[1].y -= 7 * dt; p[0] += p[1] * dt; p[0].y = maxf(piso_y + .02, p[0].y); var s: float = minf(1.4, p[2] * 4) * (p[4] if p.size() > 4 else .8); chispaL.push(pos(p[0].x, p[0].y, p[0].z, 0, s, s, s), p[3].r, p[3].g, p[3].b)
 	chispaL.end(); _sangre(dt)
+	for n in nubes: n[2] += dt; n[0] += n[1] * dt; n[1] *= exp(-dt * 2.2)
+	nubes = nubes.filter(func(n): return n[2] < n[3])
 
 func _ambiente(sim: Sim, dt: float, ojo: Vector3) -> void:
 	var S := sim.S; var n := smoothstep(.72, 1.0, (S.t - 480) / 780.0); var st: float = S.event.get("storm", 0) if S.event else 0; var q := sim.dim(); var G := RenderingServer
@@ -233,7 +284,6 @@ func _ambiente(sim: Sim, dt: float, ojo: Vector3) -> void:
 	G.global_shader_parameter_set("ambiente", Vector4(fmod(t, 1000), n, tormenta, destello)); G.global_shader_parameter_set("local_", Vector4(q.x, q.y, alarma, 0)); var k := .35 if sin(t * 31) * sin(t * 7.3) > .82 else 1.0
 	if neon: neon.set_shader_parameter("alfa", k)
 	G.global_shader_parameter_set("neon0", Vector4(q.x / 2.0, HI + .6, 1.2, 1.6 * k)); G.global_shader_parameter_set("neon1", Vector4(inNeon[0][0], inNeon[0][1], inNeon[0][2], .45 if sin(t * 27) * sin(t * 3.1) > .86 else 1.5)); G.global_shader_parameter_set("neon2", Vector4(inNeon[1][0], inNeon[1][1], inNeon[1][2], 1.5)); G.global_shader_parameter_set("neon3", Vector4(-.7, 1.3, 2.6, 1.1 + sin(t * 13) * .2 + sin(t * 29) * .15))
-	for i in hojas.size(): hojas[i].material_override.set_shader_parameter("alfa", .3 if sin(t * (23 + i * 5)) * sin(t * (2.1 + i)) > .8 else 1.0)
 	get_node("Ceniza").material_override.set_shader_parameter("ojo", ojo); mula.begin(); pata.begin()
 	for i in 3:
 		var b := Transform3D(Basis(Vector3.BACK, sin(t * 5 + i) * .02), Vector3(fmod(t * .85 + i * 2.7, 95) - 38, -.12 + absf(sin(t * 5 + i)) * .035, 9.8 + sin(i * 3) * .3)); mula.push(b)
@@ -256,12 +306,12 @@ func mancha(p: Vector3, s: float) -> void:
 	manchas.append([Vector3(p.x, p.y + .006 + (manchas.size() % 40) * .00012, p.z), s, randf() * TAU, randi() % 4, 0.0])
 	if manchas.size() > 110: manchas.pop_front()
 func _sangre(dt: float) -> void:
-	gotaL.begin(); var y0 := 0.0
+	gotaL.begin(); var y0 := piso_y
 	for g in gotas:
 		g.v.y -= 9.0 * dt; g.p += g.v * dt; var v: float = g.v.length(); var y: Vector3 = g.v / maxf(v, .01); var x := y.cross(Vector3.UP if absf(y.y) < .95 else Vector3.RIGHT).normalized(); gotaL.push(Transform3D(Basis(x * g.r, y * g.r * (1 + v * .45), x.cross(y) * g.r), g.p), g.c.r, g.c.g, g.c.b)
 		if g.p.y < y0:
 			g.fin = 1
-			if not g.has("agua") and randf() < .5: mancha(Vector3(g.p.x, 0, g.p.z), g.r * randf_range(7, 20))
+			if not g.has("agua") and randf() < .5: mancha(Vector3(g.p.x, piso_y, g.p.z), g.r * randf_range(7, 20))
 	gotaL.end(); gotas = gotas.filter(func(g): return not g.has("fin")); sangreL.begin()
 	for m in manchas:
 		m[4] += dt
@@ -276,7 +326,7 @@ func _charcos(sim: Sim, foes: Array) -> void:
 		for d in sim.S.dirt:
 			if d.get("k") == "sangre": var s: float = .5 + d.s * .75; _charcos_.append([pos(d.x, .0115, d.z, d.id, s, 1, s), int(d.id) % 4, .55, minf(1, d.s * 1.5)])
 	for f in foes:
-		if f.st == "down" and f.kind != "bug": var s: float = minf(1.25, .2 + f.get("caida", 0.0) * .28) * (1.35 if f.kind == "boss" else 1.0); _charcos_.append([pos(f.x, .0125 + (int(f.id) % 7) * .0004, f.z, f.id, s, 1, s), (int(f.id) + 1) % 4, minf(.7, f.caida * .06), minf(1, f.t * .8)])
+		if f.st == "down" and f.kind != "bug": var s: float = minf(1.25, .2 + f.get("caida", 0.0) * .28) * (1.35 if f.kind == "boss" else 1.0); _charcos_.append([pos(f.x, f.get("y", 0.0) + .0125 + (int(f.id) % 7) * .0004, f.z, f.id, s, 1, s), (int(f.id) + 1) % 4, minf(.7, f.caida * .06), minf(1, f.t * .8)])
 
 # ---------- lo del páramo ----------
 func cosa(k: String, m: Transform3D, r := 1.0, g := 1.0, b := 1.0) -> void: # cualquier malla suelta, tantas veces como haga falta
@@ -325,7 +375,7 @@ func _paramo(sim: Sim, dt: float, ojo: Vector3) -> void:
 		b.t += dt / 1.1; var o: Vector3 = b.a.lerp(b.b, minf(1, b.t)) + Vector3(0, sin(minf(1, b.t) * PI) * 1.2, 0); fuegoL.push(Transform3D(Basis.IDENTITY, o - Vector3(0, .1, 0)), 1, 1, 1, .22, .4, 0, 3)
 		if b.t >= 1: pa.prende(b.b.x, b.b.z); chispazo(b.b, 24, Color(1, .5, .12), 4)
 	bombas = bombas.filter(func(b): return b.t < 1); fuegoL.end(); _charcos(sim, sim.foes)
-	apag = move_toward(apag, 1.0 if pa.apagon > 0 else 0.0, dt * 3); RenderingServer.global_shader_parameter_set("modo", Vector4(0, apag, X.barrio / 6.0, 0))
+	apag = move_toward(apag, 1.0 if pa.apagon > 0 else 0.0, dt * 3); RenderingServer.global_shader_parameter_set("modo", Vector4(get_parent().adentro, apag, X.barrio / 6.0, 1.0 if get_parent().acc.en("refugio") else 0.0))
 	if barrioN != X.barrio: _barrio(X.barrio)
 const TAB := Vector3(1.75, 1.35, -.14); var manija := Vector3.INF; var gotaL_cuerda := Transform3D()
 func _segunda(sim: Sim, dt: float, ojo: Vector3) -> void: # puerta tapiada, bestia y decoración de las fechas
@@ -377,7 +427,6 @@ func _barrio(n: int) -> void: # la calle mejora por etapas
 	var p := func(k: String, x: float, z: float, r := 0.0, y := -.12) -> void:
 		if not L.has(k): L[k] = []
 		L[k].append(pos(x, y, z, r))
-	if fuegosM: fuegosM.visible = n < 1
 	if n > 1:
 		for x in [-4.5, .5, 7.5, 12.5, 17.5]: p.call("b_farol", x, 4.0, 0.0, 0.0)
 	if n > 2:
@@ -396,51 +445,26 @@ func _barrio(n: int) -> void: # la calle mejora por etapas
 func entrar(v) -> void:
 	viaje = v; visibles = {}; gotas = []; manchas = []; bombas = [];
 	for c in get_children():
-		if c is Node3D and not c in quedan() and not (v.k == "ruta" and c in cielo_): visibles[c] = c.visible; c.visible = false
+		if c is Node3D and not c in quedan(): visibles[c] = c.visible; c.visible = false
 	sitio = Node3D.new(); add_child(sitio)
 	for k in v.piezas:
 		var l := Lote.new(sitio, mallas[k], mats.movil); l.begin()
 		for e in v.piezas[k]: l.push(e[0], e[1].r, e[1].g, e[1].b)
 		l.end()
-	if v.k == "sucursal" and v.s.pa.X.suc.st > 0: _surtida(v)
-func _surtida(v) -> void: # la sucursal se ve llena según la mercadería que le mandaste
-	var L := {}; var ps: Array = v.s.products(); var n := 0
-	for k in ["gondola", "heladera", "doble", "verduleria"]:
-		for e in v.piezas.get("mueble." + k, []):
-			var o: Vector3 = e[0].origin; var f := {"k": k, "x": o.x, "z": o.z, "r": posmod(roundi(e[0].basis.get_euler().y / (PI / 2)), 4), "_ch": {}}; var q: Array = ps.filter(func(p): return p.keep == Datos.FURN[k].keep)
-			if q.is_empty(): continue
-			for i in Datos.FURN[k].slots.size():
-				n += 1; var p: Dictionary = q[n * 7 % q.size()]
-				if not L.has(p.shape): L[p.shape] = PackedFloat32Array()
-				var b := _espacio(f, i, p.id); L[p.shape].append_array(b.slice(0, mini(b.size(), 12 * 20)))
-	for k in L: var l := Lote.new(sitio, mallas["lejos." + k], mats.producto); l.begin(); l.buf.append_array(L[k]); l.end()
-func quedan() -> Array: return (gente.lotes.values() + dyn.values() + cos_.values() + [gente.sombra, gente.tocones, rayoL, chispaL, gotaL, sangreL, fuegoL]).map(func(l): return l.mi)
+func quedan() -> Array: return (gente.lotes.values() + dyn.values() + cos_.values() + [gente.sombra, gente.tocones, humoL, rayoL, chispaL, gotaL, sangreL, fuegoL]).map(func(l): return l.mi)
 func salir() -> void:
 	for c in visibles:
 		if is_instance_valid(c): c.visible = visibles[c]
 	sitio.queue_free(); sitio = null; viaje = null; manchas = []; gotas = []; var G := RenderingServer
 	for i in 4: G.global_shader_parameter_set("tinte%d" % i, ProjectSettings.get_setting("shader_globals/tinte%d" % i).value)
-func cuadrar_sitio(sim: Sim, dt: float, ojo: Vector3, mira: Vector3, manos: Callable) -> void:
-	t += dt
+func cuadrar_sitio(_sim: Sim, dt: float, ojo: Vector3, mira: Vector3, manos: Callable) -> void: # el sueño
+	t += dt; piso_y = 0.0; var G := RenderingServer; G.global_shader_parameter_set("estilo", Vector4(ojo.x, ojo.y, ojo.z, estilo))
 	for k in dyn: dyn[k].begin()
 	manos.call(dyn)
 	for k in dyn: dyn[k].end()
-	if viaje.k == "ruta": viaje.dibuja(self)
-	gente.cuadrar(null, dt, ojo, mira, viaje.foes + viaje.aliados + viaje.vecinos); _charcos(null, viaje.foes); fuegoL.begin(); fuegoL.end(); var ref: bool = viaje.paz; var X: Dictionary = sim.pa.X
-	if viaje.k == "refugio":
-		if X.prem.has("maquinita"): cosa("f_maquina", pos(6.9, 0, 2.5, PI))
-		for i in 4:
-			if X.prem.has(["oso", "pez", "gorro", "globo2"][i]): cosa("premio." + ["oso", "pez", "gorro", "globo2"][i], pos([3.7, 5.3, 7.2, 1.6][i], [.52, .52, .62, .8][i], [2.35, 2.4, -2.5, 2.5][i], PI if i != 2 else 0.0))
-		for i in X.refu.size():
-			if X.refu[i]: var q: Vector3 = viaje.repisa(i); cosa("obj." + X.refu[i], pos(q.x, q.y + .12, q.z, sin(i * 2.3) * .3, 1.35, 1.35, 1.35))
-		for i in X.trof.size(): var q := Vector3(3.5 + i * .5, 2.32, -2.72); cosa("obj.trofeo", pos(q.x, q.y, q.z, 0, 1.6, 1.6, 1.6), 1, .8, .6)
-	for c in viaje.cofres:
-		if c.n == "obj":
-			if c.ab < 1: cosa("obj.mision", pos(c.x, .81, c.z, .5))
-		elif c.n == "tel": cosa("obj.telefono", Transform3D(Basis(Vector3.UP, sin(t * 60) * .03).scaled(Vector3.ONE * 1.6), Vector3(c.x, .88, c.z)))
-		elif c.ab < 1 and fmod(t * .5 + c.id * .37, 1.6) < .04 and Vector2(c.x - ojo.x, c.z - ojo.z).length() < (12 if X.mut.has("nariz") else 5): chispas.append([Vector3(c.x, c.h * .7, c.z), Vector3(0, .5, 0), .5, Color(1, .85, .4)])
-	var G := RenderingServer; var l: Array = viaje.luces.duplicate(); l.sort_custom(func(a, b): return a[0].distance_squared_to(ojo) < b[0].distance_squared_to(ojo)); G.global_shader_parameter_set("ambiente", Vector4(fmod(t, 1000), 0, 0, 0)); G.global_shader_parameter_set("modo", Vector4(1, 0, 0, 1.0 if ref else (.3 if X.mut.has("ojos") else (.14 if viaje.k == "pesadilla" else .06))))
-	if viaje.k == "ruta": G.global_shader_parameter_set("ambiente", Vector4(fmod(t, 1000), .25, 0, 0)); G.global_shader_parameter_set("modo", Vector4(0, 0, .3, 0)); G.global_shader_parameter_set("local_", Vector4(-60, 0, 0, 0))
+	gente.cuadrar(null, dt, ojo, mira, viaje.foes); fuegoL.begin(); fuegoL.end()
+	for c in viaje.cofres: cosa("obj.telefono", Transform3D(Basis(Vector3.UP, sin(t * 60) * .03).scaled(Vector3.ONE * 1.6), Vector3(c.x, .88, c.z)))
+	G.global_shader_parameter_set("ambiente", Vector4(fmod(t, 1000), .8, 0, 0)); G.global_shader_parameter_set("modo", Vector4(1, 0, 0, 0)); var l: Array = viaje.luces.duplicate(); l.sort_custom(func(a, b): return a[0].distance_squared_to(ojo) < b[0].distance_squared_to(ojo))
 	for i in 4:
-		var e: Array = l[i] if i < l.size() else [Vector3(0, -50, 0), Color.BLACK, 0.0]; var fl: float = 1.0 if ref or sin(t * (19 + i * 3.7)) * sin(t * (2.3 + i)) < .75 else .25; G.global_shader_parameter_set("neon%d" % i, Vector4(e[0].x, e[0].y, e[0].z, e[2] * fl * (2.6 if ref else 1.0))); G.global_shader_parameter_set("tinte%d" % i, Vector4(e[1].r, e[1].g, e[1].b, 0))
+		var e: Array = l[i] if i < l.size() else [Vector3(0, -50, 0), Color.BLACK, 0.0]; var fl: float = 1.0 if sin(t * (19 + i * 3.7)) * sin(t * (2.3 + i)) < .75 else .25; G.global_shader_parameter_set("neon%d" % i, Vector4(e[0].x, e[0].y, e[0].z, e[2] * fl)); G.global_shader_parameter_set("tinte%d" % i, Vector4(e[1].r, e[1].g, e[1].b, 0))
 	efectos(dt)

@@ -1,35 +1,34 @@
 extends RefCounted
 ## Los juegos de la feria: tiro al blanco, embocar latas y la maquinita. También la maquinita del refugio.
 const E := preload("res://src/extra.gd"); const Pantalla := preload("res://src/pantalla.gd"); const Panel_ := preload("res://src/panel.gd")
-const TIRO := Vector3(2.2, 0, -2.8); const LATAS := Vector3(6.2, .98, -2.72)
-var g; var acc; var juego := ""; var t := 0.0; var patos := []; var latas := []; var bolas := 0; var puntos := 0; var maq := Panel_.new(); var nave := 0.0; var bala := []; var malos := []; var dirm := 1.0; var ola := 0; var vidas := 3; var _c := 0.0; var _f := 0.0; var _mt := 0.0
+const FER := preload("res://src/ciudad.gd").FER; const TIRO := FER + Vector3(2.2, 0, -2.8); const LATAS := FER + Vector3(6.2, .98, -2.72)
+var g; var acc; var juego := ""; var t := 0.0; var patos := []; var latas := []; var puntos := 0; var maq := Panel_.new(); var nave := 0.0; var bala := []; var malos := []; var dirm := 1.0; var ola := 0; var vidas := 3; var _c := 0.0; var _f := 0.0; var _mt := 0.0
 func _init(main, a) -> void:
 	g = main; acc = a; var s := Pantalla.new(); s.preparar(g, 400, 460, _pinta); g.add_child(maq); maq.preparar(s, .52); g.paneles.append(maq)
-func aca() -> bool: return acc.sitio != null and acc.sitio.k == "feria"
+func aca() -> bool: return acc.en("feria")
 func tick_(n: int) -> void:
 	if n > 0: acc.pa.X.tick += n; g.toast("+%d boletos" % n); g.snd.suena("goal")
-func apunta(p, _H) -> void:
-	if not aca(): return
-	if juego == "tiro" and acc.habil(p):
-		for q in patos:
-			if q.v: g._prueba(p, AABB(q.p - Vector3(.13, .1, .06), Vector3(.26, .22, .12)), {"k": "pato", "q": q}, 12)
-		return
-	g._prueba(p, AABB(Vector3(1.0, .5, -3), Vector3(2.4, 1.9, .9)), {"k": "puesto", "n": "tiro"}, 5); g._prueba(p, AABB(Vector3(5.0, .5, -3), Vector3(2.4, 1.9, .9)), {"k": "puesto", "n": "latas"}, 5); g._prueba(p, AABB(Vector3(2.4, .5, 2.2), Vector3(2.4, 1.9, .8)), {"k": "puesto", "n": "premios"}, 5)
+func apunta(p, H) -> void:
+	if not aca() or H != null: return
+	for q in [[1.0, -2.7, "tiro"], [5.0, -2.7, "latas"], [2.4, 2.0, "premios"]]: g._prueba(p, AABB(FER + Vector3(q[0], .7, q[1]), Vector3(2.4, .5, .9)), {"k": "puesto", "n": q[2]})
 func describe(T: Dictionary) -> String:
-	if T.k == "pato": return ""
 	match T.n:
-		"tiro": return "Tiro al blanco\n30 segundos"
-		"latas": return "Agarrar una pelota: quedan %d" % bolas if juego == "latas" else "Voltear las latas\nCuatro pelotas"
+		"tiro": return "" if juego else "Tiro al blanco: 30 segundos"
+		"latas": return "" if juego else "Voltear las latas: cuatro pelotas"
 	return "Canjear premios\nTenés %d boletos" % acc.pa.X.tick
-func actuar(p, T: Dictionary) -> void:
-	if T.k == "pato": T.q.v = false; T.q.t = 1.2 + randf(); puntos += T.q.n; g.snd.suena("lata"); g.mundo.rayo(p.gun_tip if p.gun_tip != null else p.pos, T.p, Color(.4, 1, .4)); g.dinero(T.p, "+%d" % T.q.n); p.vibra(.7, 40); return
+func actuar(_p, T: Dictionary) -> void:
 	match T.n:
 		"tiro":
-			if juego == "": juego = "tiro"; t = 30.0; puntos = 0; g.boca.grita("feria", "¡Pasen y prueben su puntería! ¡Tres tiros, tres premios!", 1); patos = range(9).map(func(i): return {"p": TIRO + Vector3(-.85 + (i % 3) * .85, 1.12 + (i / 3) * .42, .1), "v": i % 2 == 0, "t": randf() * 2, "n": 1 + i / 3})
+			if juego == "": juego = "tiro"; t = 30.0; puntos = 0; g.snd.suena("chime"); g.fis.crea({"arma": "rayos", "balas": 99, "mag": true, "feria": 1}, Transform3D(Basis(Vector3.UP, .4), TIRO + Vector3(0, 1.1, .75))); patos = range(9).map(func(i): return {"p": TIRO + Vector3(-.85 + (i % 3) * .85, 1.12 + (i / 3) * .42, .1), "v": i % 2 == 0, "t": randf() * 2, "n": 1 + i / 3})
 		"latas":
-			if juego == "": juego = "latas"; bolas = 4; puntos = 0; g.boca.grita("feria", "¡Otra vuelta, otra vuelta!", 1); _arma_latas()
-			elif juego == "latas" and bolas > 0 and p.hold == null: bolas -= 1; p.hold = {"pel": 1}; g.snd.suena("take")
+			if juego == "":
+				juego = "latas"; t = 25.0; puntos = 0; g.snd.suena("chime"); _arma_latas()
+				for i in 4: g.fis.crea({"pel": 1}, Transform3D(Basis.IDENTITY, LATAS + Vector3(-.3 + i * .2, .25, .85)))
 		"premios": premios()
+func tira(o: Vector3, d: Vector3) -> void: # un disparo del juego
+	if juego != "tiro": return
+	for q in patos:
+		if q.v and AABB(q.p - Vector3(.15, .12, .1), Vector3(.3, .26, .2)).intersects_ray(o, d) != null: q.v = false; q.t = 1.2 + randf(); puntos += q.n; g.snd.suena("lata"); g.dinero(q.p, "+%d" % q.n); return
 func _arma_latas() -> void:
 	latas = []
 	for f in 3:
@@ -47,13 +46,17 @@ func premios(desde := 0) -> void:
 	var X: Dictionary = acc.pa.X; var o := []
 	for e in E.PREMIOS.slice(desde, desde + 3): o.append(["%s · %s" % [e[1], "ya es tuyo" if X.prem.has(e[0]) else "%d boletos" % e[2]], func(): X.tick -= e[2]; X.prem.append(e[0]); g.snd.suena("win"); g.fiesta(); premios(desde), X.tick >= e[2] and not X.prem.has(e[0])])
 	o.append(["Ver más", func(): premios(3 if desde == 0 else 0), true]); o.append(["Listo", acc.pa.despues, true]); acc.pa.vi.pregunta("Premios", "Feria del páramo", "Tenés %d boletos. Lo que ganes queda en tu refugio." % X.tick, o)
-func _fin(ok: bool) -> void: juego = ""; g.boca.grita("feria", "¡Tenemos un ganador!" if ok else "¡Uy, por poquito!", 1)
-
+func _fin(ok: bool) -> void:
+	juego = ""; g.toast("¡Tenemos un ganador!" if ok else "¡Uy, por poquito!"); g.snd.suena("win" if ok else "close")
+	for e in g.fis.lista().duplicate():
+		if e.d.has("feria") or e.d.has("pel"): g.fis.borra(e)
+	for p in g.P:
+		if p.hold and (p.hold.has("feria") or p.hold.has("pel")): p.hold = null
 func cuadro(dt: float) -> void:
-	var v = acc.sitio; var ref: bool = v != null and v.k == "refugio" and acc.pa.X.prem.has("maquinita"); var hay: bool = aca() or ref
+	var ref: bool = acc.en("refugio") and acc.pa.X.prem.has("maquinita"); var hay: bool = aca() or ref
 	if maq.on != hay: maq.on = hay; maq.s.sucia = true; juego = "" if not hay else juego
 	if not hay: return
-	maq.position = Vector3(9.6, 1.44, -2.12) if aca() else Vector3(6.9, 1.44, 2.12); maq.rotation = Vector3(-.04, 0.0 if aca() else PI, 0)
+	maq.position = FER + Vector3(9.6, 1.44, -2.12) if aca() else preload("res://src/ciudad.gd").REF + Vector3(6.9, 1.44, 2.12); maq.rotation = Vector3(-.04, 0.0 if aca() else PI, 0)
 	if juego == "maq": _maquina(dt)
 	if not aca(): return
 	for q in patos:
@@ -63,12 +66,14 @@ func cuadro(dt: float) -> void:
 		if q.v: g.mundo.cosa("pato", Transform3D(Basis.IDENTITY, q.p))
 	for l in latas:
 		if l.caida:
-			if l.p.y > .08: l.v.y -= 9 * dt; l.p += l.v * dt; l.p.z = maxf(l.p.z, -2.85); l.a += l.w * dt
+			if l.p.y > .08: l.v.y -= 9 * dt; l.p += l.v * dt; l.p.z = maxf(l.p.z, FER.z - 2.85); l.a += l.w * dt
 		g.mundo.cosa("lata_feria", Transform3D(Basis(Vector3.BACK, l.a), l.p))
 	if juego == "tiro":
 		t -= dt
 		if t <= 0: tick_(puntos / 2); _rec("tiro", puntos); _fin(puntos >= 16)
-	elif juego == "latas" and (puntos >= 6 or (bolas == 0 and acc.mn.proy.is_empty() and not g.P.any(func(p): return p.hold and p.hold.has("pel")))): tick_(puntos + (4 + bolas * 4 if puntos >= 6 else 0)); _fin(puntos >= 6)
+	elif juego == "latas":
+		t -= dt
+		if puntos >= 6 or t <= 0: tick_(puntos + (4 + int(t / 3) if puntos >= 6 else 0)); _fin(puntos >= 6)
 func _rec(k: String, n: int) -> void:
 	if n > int(acc.pa.X.rec.get(k, 0)): acc.pa.X.rec[k] = n; g.toast("¡Récord nuevo: %d!" % n)
 

@@ -300,7 +300,7 @@ func cantero(f: Dictionary, i: int) -> Dictionary:
 	return f.can[i]
 func siembra(f: Dictionary, i: int) -> String: # devuelve error o ""
 	var c := cantero(f, i); var ks: Array = X.semi.keys().filter(func(k): return X.semi[k] > 0)
-	if ks.is_empty(): return "No tenés semillas: se consiguen con Nené, el Búho y las expediciones"
+	if ks.is_empty(): return "No tenés semillas: se consiguen con Nené, el Búho y explorando"
 	var k: String = X._sem if X.has("_sem") and X.semi.get(X._sem, 0) > 0 else ks[0]; X.semi[k] -= 1; c.s = k; c.g = 0.0; c.w = 1.0; s.emit("planta"); return ""
 func cosecha(f: Dictionary, i: int) -> Variant:
 	var c := cantero(f, i)
@@ -354,17 +354,17 @@ func come() -> void: # un cliente que pasa se tienta
 		if f.has("pl") and f.pl[1] > 0: f.pl[1] -= 1; s.earn(E.REC[f.pl[0]][2]); s.stat("platos"); s.happy(.12); s.emit("come", f); return
 
 # ---------- taller y barrio ----------
-func puede(e: Array) -> bool: return X.chat >= e[3] * (1 + .5 * (nivel(e[0]) if e[5] < 6 and e[0] != "minas" else 0)) and s.S.money >= e[4] * 100
-func chatarra(e: Array) -> int: return roundi(e[3] * (1 + .5 * (nivel(e[0]) if e[5] < 6 and e[0] != "minas" else 0)))
-func tope(e: Array) -> bool: return (X[e[0]] >= e[5] if e[0] in ["vendas", "nafta", "yodo"] else (X.minas.size() >= e[5] if e[0] == "minas" else nivel(e[0]) >= e[5]))
+func puede(e: Array) -> bool: return X.chat >= e[3] * (1 + .5 * (nivel(e[0]) if e[5] < 6 else 0)) and s.S.money >= e[4] * 100
+func chatarra(e: Array) -> int: return roundi(e[3] * (1 + .5 * (nivel(e[0]) if e[5] < 6 else 0)))
+func tope(e: Array) -> bool: return (X[e[0]] >= e[5] if e[0] in ["vendas", "nafta", "yodo"] else (X.minas.size() >= e[5] if e[0] == "minas" else (false if e[0] in ["machete", "recortada", "b_pistola", "b_recortada"] else nivel(e[0]) >= e[5])))
 func fabrica(e: Array) -> bool:
 	if tope(e) or not puede(e): return false
 	X.chat -= chatarra(e); s.pay(e[4] * 100, "varios"); _fabrica(e[0]); s.gain(10); s.emit("taller", e[1]); return true
 func _fabrica(k: String) -> void:
 	if k in ["vendas", "nafta", "yodo"]: X[k] += 1; return
 	if k == "minas": X.minas.append([-4.5, 18.5, -2.5, 16.0][X.minas.size() % 4]); return
+	if k in ["machete", "recortada", "b_pistola", "b_recortada"]: s.emit("fabricado", k); return
 	X.tal[k] = nivel(k) + 1
-	if k in E.ARMAS and not X.armas.has(k): X.armas.append(k); X.arma = k
 	if k == "barr": X.barr = [hp_barr(), hp_barr()]
 func hp_barr() -> float: return 6.0 + nivel("barr") * 6 if nivel("barr") else 0.0
 func desarma(o: String) -> void:
@@ -491,7 +491,7 @@ func tick(dt: float) -> void:
 	_noche(dt); _goteras(dt); _plantas(dt); _cocina(dt); _cerco(dt); _fuegos(dt)
 	if s.raid == null and s.S.phase != "open" and nivel("barr"):
 		for i in 2: X.barr[i] = minf(hp_barr(), X.barr[i] + dt * .5)
-	if s.raid == null: X.vida = minf(100, X.vida + dt * 1.2)
+	if s.raid == null and X.vida > 0: X.vida = minf(100, X.vida + dt * 1.2)
 
 # ---------- final de la historia ----------
 func perdio() -> void: # si se escapa, Quiroga vuelve en unos días con otro plan: no asalta todos los días

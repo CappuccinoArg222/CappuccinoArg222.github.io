@@ -7,9 +7,9 @@ void vertex() {
 	vc = vec4(m == 10.0 ? c * COLOR.rgb : (m == 11.0 ? c * INSTANCE_CUSTOM.rgb : c), m); }
 void fragment() {
 	float m = floor(vc.a + .5); vec3 o = normalize(no);
-	if (m > 11.5) { float f = max(dot(normalize(vn), normalize(CAMERA_POSITION_WORLD - vw)), 0.0); ALBEDO = sal(min(lu * (1.05 + .55 * f) + vec3(.10) * f * dot(lu, vec3(.33)), vec3(1.0))); }
-	else if (m > 8.5 && m < 9.5) { ALBEDO = sal(min(vc.rgb * 1.5, vec3(1.0))); }
+	if (m > 11.5) { float f = max(dot(normalize(vn), normalize(CAMERA_POSITION_WORLD - vw)), 0.0); ALBEDO = sal_(min(lu * (1.05 + .55 * f) + vec3(.10) * f * dot(lu, vec3(.33)), vec3(1.0))); }
+	else if (m > 8.5 && m < 9.5) { ALBEDO = sal_(min(vc.rgb * 1.5, vec3(1.0))); }
 	else {
 		bool pin = m > 9.5; vec2 tb; vec3 r = relieve(vo, o, pin ? 7.0 : m, 2.4, pin ? .3 : .42, tb); vec3 alb = vc.rgb * tb.x; float br = tb.y;
 		if (pin) { vec3 a = abs(o); vec2 u = (a.y > max(a.x, a.z) ? vo.xz : (a.x > a.z ? vo.zy : vo.xy)) * 1.7 + 3.1; float g = texture(mugre, u).r; float k = smoothstep(.40, .33, g); alb = mix(alb, vec3(.30, .27, .24), k); alb *= .78 + .36 * g; br = mix(.55, .75, k); } // pintura saltada en los golpes
-		ALBEDO = sal(alumbraG(alb, vw, normalize(normalize(vn) + mat3(MODEL_MATRIX) * (r - o) * .8), br, 0.0, CAMERA_POSITION_WORLD)); } }
+		ALBEDO = sal_(alumbraG(alb, vw, normalize(normalize(vn) + mat3(MODEL_MATRIX) * (r - o) * .8), br, 0.0, CAMERA_POSITION_WORLD)); } }

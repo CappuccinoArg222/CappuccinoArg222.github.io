@@ -330,7 +330,7 @@ func apaga_todo() -> void: # la llave general: oscuridad a propósito
 func puede_sucursal(k: String) -> String:
 	if X.suc != null: return "Ya tenés una"
 	if s.S.lvl < 22: return "Nivel 22"
-	if X.exp.get(k, 0) < 4: return "Limpialo: %d de 4 viajes" % X.exp.get(k, 0)
+	if X.exp.get(k, 0) < 1: return "Primero tenés que entrar"
 	return "" if s.S.money >= 350000 else Datos.pesoK(350000)
 func abre_sucursal(k: String) -> void:
 	if puede_sucursal(k) == "": s.pay(350000, "local"); X.suc = {"k": k, "st": 0, "enc": null, "ay": 0, "tot": 0}; s.stat("sucursal"); s.gain(400); s.emit("goalito"); s.checkGoals()

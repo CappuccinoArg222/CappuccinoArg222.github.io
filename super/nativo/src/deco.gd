@@ -1,10 +1,10 @@
 extends RefCounted
 ## Decorar: pintar paredes y piso con rodillo, sacar fotos, y colgar fotos y carteles que se escriben con la mano.
 const COLORES := ["#b8432b", "#d99a2b", "#e6d9a8", "#5f8a3c", "#2f7f78", "#2f5f9a", "#7a3f7f", "#d9789a", "#efece0", "#26241f"]
-const PX := 50.0; const ANCHO := 1024; const ALTO := 128; const PISO := 512 # paredes: 3 filas (oeste, fondo, este) de 20 m × 3,2 m
+const REF := preload("res://src/ciudad.gd").REF; const PX := 50.0; const ANCHO := 1024; const ALTO := 128; const PISO := 512 # paredes: 3 filas (oeste, fondo, este) de 20 m × 3,2 m
 var g; var acc; var pared: Image; var piso: Image; var tp: ImageTexture; var tf: ImageTexture; var sucio := 0.0; var toca := false; var casa := Node3D.new(); var arriba := Node3D.new(); var nodos := []; var ult := {}; var vp := SubViewport.new(); var ojo := Camera3D.new(); var flash := 0.0; var ocupado := false
 func _init(main, a) -> void:
-	g = main; acc = a; g.add_child(casa); g.add_child(arriba); vp.size = Vector2i(512, 384); vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; vp.msaa_3d = Viewport.MSAA_2X; g.add_child(vp); vp.add_child(ojo); ojo.fov = 62; ojo.far = 130; ojo.near = .08
+	g = main; acc = a; g.add_child(casa); g.add_child(arriba); arriba.position = REF; vp.size = Vector2i(512, 384); vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; vp.msaa_3d = Viewport.MSAA_2X; g.add_child(vp); vp.add_child(ojo); ojo.fov = 62; ojo.far = 130; ojo.near = .08
 func X() -> Dictionary: return acc.pa.X
 func _abre(b: Variant, w: int, h: int) -> Image:
 	var i := Image.new()
@@ -28,9 +28,9 @@ func _nodo(q: Dictionary) -> void:
 func devuelve(q: Dictionary) -> void: # sin colgar: queda en la lista de la tableta
 	if not X().cuad.any(func(c): return is_same(c, q)): X().cuad.append(q)
 func _plano() -> Array: # paredes donde se puede pintar o colgar: [eje, valor, giro, fila de pintura]
-	if acc.sitio: return [[0, .1, PI / 2, -1], [0, 8.9, -PI / 2, -1], [2, -2.9, 0.0, -1], [2, 2.9, PI, -1]]
+	if acc.en("refugio"): return [[0, REF.x + .1, PI / 2, -1], [0, REF.x + 8.9, -PI / 2, -1], [2, REF.z - 2.9, 0.0, -1], [2, REF.z + 2.9, PI, -1]]
 	var d: Vector2i = g.sim.dim(); return [[0, .06, PI / 2, 0], [2, -d.y + .06, 0.0, 1], [0, d.x - .06, -PI / 2, 2]]
-func pega(o: Vector3, d: Vector3, maxi_ := 5.0) -> Variant: # dónde toca una pared: {p, a, fila}
+func pega(o: Vector3, d: Vector3, maxi_ := .32) -> Variant: # dónde toca una pared: {p, a, fila}
 	var mejor = null; var bt := maxi_
 	for w in _plano():
 		var n := Vector3(sin(w[2]), 0, cos(w[2])); var dn := d.dot(n)
@@ -42,33 +42,34 @@ func pega(o: Vector3, d: Vector3, maxi_ := 5.0) -> Variant: # dónde toca una pa
 	return mejor
 
 # ---------- a qué se apunta con algo de decorar en la mano, o a un cartel para escribirlo ----------
-func aca() -> bool: return acc.sitio == null or acc.sitio.k == "refugio"
+func aca() -> bool: return acc.sitio == null
 func apunta(p, H) -> void:
 	if not aca(): return
 	if H == null:
 		if acc.hay_pelea(): return
 		for n in nodos:
-			if n.q.ref != (acc.sitio != null) or n.q.t != "cartel": continue
+			if n.q.ref != acc.en("refugio") or n.q.t != "cartel": continue
 			var i: Transform3D = n.o.global_transform.affine_inverse(); var a: Vector3 = i * g._o; var v: Vector3 = i.basis * g._d
-			if v.z > -.05 or a.z < 0: continue
+			if v.z > -.05 or a.z < -.03: continue
 			var t := -a.z / v.z; var q := a + v * t
-			if t < 2.5 and absf(q.x) < n.q.w / 2 and absf(q.y) < n.q.h / 2: g._fija(t, {"k": "pizarra", "n": n, "u": Vector2(q.x / n.q.w + .5, .5 - q.y / n.q.h)})
+			if t < .09 and absf(q.x) < n.q.w / 2 and absf(q.y) < n.q.h / 2: g._fija(maxf(0, t), {"k": "pizarra", "n": n, "u": Vector2(q.x / n.q.w + .5, .5 - q.y / n.q.h)})
 		return
 	if H.has("rod") or H.has("cua"):
 		var h = pega(g._o, g._d)
-		if h != null: g._fija(h.t, {"k": "pared", "a": h.a, "fila": h.fila})
-		elif H.has("rod") and not acc.sitio and g._d.y < -.1:
+		if h != null: g._fija(h.t, {"k": "pared", "a": h.a, "fila": h.fila}); g.best.p = h.p
+		elif H.has("rod") and not acc.en("refugio") and g._d.y < -.1:
 			var t: float = -g._o.y / g._d.y
 			var q: Vector3 = g._o + g._d * t
-			if t < 5 and g.sim.region(g.Sim.cel(q.x, q.z)) == 1: g._fija(t, {"k": "pared", "fila": 3, "a": 0.0})
+			if t < 1.3 and g.sim.region(g.Sim.cel(q.x, q.z)) == 1: g._fija(t, {"k": "pared", "fila": 3, "a": 0.0}); g.best.p = q
 func describe(p, T: Dictionary) -> String:
 	if T.k == "pizarra": return ""
 	if p.hold and p.hold.has("cua"): return "Colgar acá"
-	return "Mantené para pintar"
+	return ""
 func actuar(p, T: Dictionary) -> void:
 	if T.k == "pared" and p.hold and p.hold.has("cua"): cuelga(p, T)
 func cuelga(p, T: Dictionary) -> void:
-	var q: Dictionary = p.hold.cua; var r: Vector3 = T.p; q.p = [r.x, clampf(r.y, .5, 2.7), r.z]; q.a = T.a; q.ref = acc.sitio != null; devuelve(q); p.hold = null; _nodo(q); g.snd.suena("put"); g.toast("Escribilo apretando y moviendo la mano" if q.t == "cartel" else "Colgada"); g.sim.stat("cuadros")
+	var q: Dictionary = p.hold.cua; var r: Vector3 = T.p; q.p = [r.x, clampf(r.y, .5, 2.7), r.z]; q.a = T.a; q.ref = acc.en("refugio"); if q.ref: q.p = [r.x - REF.x, q.p[1], r.z - REF.z]
+	devuelve(q); p.hold = null; _nodo(q); g.snd.suena("put"); g.toast("Escribilo apretando y moviendo la mano" if q.t == "cartel" else "Colgada"); g.sim.stat("cuadros")
 func sostiene(p, T: Dictionary, _dt: float) -> void:
 	if T.k == "pizarra": _raya(T.n, T.u, p.i)
 	elif T.k == "pared" and p.hold and p.hold.has("rod") and T.fila >= 0: _pinta(T, p)
@@ -104,14 +105,14 @@ func foto(p) -> void:
 	while X().cuad.filter(func(c): return c.t == "foto").size() >= 12: # la más vieja sin colgar deja lugar
 		var v: Array = X().cuad.filter(func(c): return c.t == "foto" and not c.has("p")); var fuera: Dictionary = v[0] if v.size() else X().cuad.filter(func(c): return c.t == "foto")[0]; g.Sim.sacar(X().cuad, fuera); colgar()
 	devuelve(q); g.sim.stat("fotos"); var o = g.P[1 - p.i]
-	if o.on and o.hold == null and o.arma == "": o.hold = {"cua": q}
-	g.toast("Foto lista: colgala apuntando a una pared")
+	if o.on and o.hold == null: o.hold = {"cua": q}
+	g.toast("Foto lista: apoyala en una pared")
 func cartel_nuevo() -> Dictionary: var i := Image.create_empty(512, 256, false, Image.FORMAT_RGBA8); i.fill(Color("#efe0b4")); return {"t": "cartel", "img": i.save_png_to_buffer(), "w": 1.1, "h": .55, "ref": false, "a": 0.0, "d": g.sim.S.day}
 func saca(q: Dictionary) -> void: q.erase("p"); colgar()
 func tira(q: Dictionary) -> void: g.Sim.sacar(X().cuad, q); colgar()
 
 func cuadro(dt: float) -> void:
-	casa.visible = acc.sitio == null; arriba.visible = acc.sitio != null and acc.sitio.k == "refugio"; flash = maxf(0, flash - dt * 5)
+	casa.visible = acc.sitio == null and not g.lejos; arriba.visible = acc.en("refugio"); flash = maxf(0, flash - dt * 5)
 	if toca: toca = false; tp.update(pared); tf.update(piso)
 	if sucio > 0: # se guarda un rato después de la última pincelada
 		sucio += dt
@@ -119,9 +120,3 @@ func cuadro(dt: float) -> void:
 	for n in nodos:
 		if n.has("sucio"): n.sucio += dt
 		if n.get("sucio", 0.0) > 2: n.erase("sucio"); n.q.img = n.i.save_png_to_buffer()
-	for p in g.P:
-		if p.hold == null: continue
-		var b: Basis = p.giro()
-		if p.hold.has("cam"): g.mundo.cosa("obj.camara", Transform3D(Basis.looking_at(-p.d, Vector3.UP if absf(p.d.y) < .98 else Vector3.RIGHT).scaled(Vector3.ONE * 1.15), p.pos))
-		elif p.hold.has("rod"): var c := Color(COLORES[p.hold.rod]).srgb_to_linear() if p.hold.rod < COLORES.size() else Color(.8, .78, .7); g.mundo.cosa("rodillo", Transform3D(Basis.looking_at(p.d, Vector3.UP if absf(p.d.y) < .98 else Vector3.RIGHT), p.pos)); g.mundo.cosa("rodillo_tela", Transform3D(Basis.looking_at(p.d, Vector3.UP if absf(p.d.y) < .98 else Vector3.RIGHT), p.pos), c.r, c.g, c.b)
-		elif p.hold.has("cua"): g.mundo.cosa("cuadro", Transform3D(b.scaled(Vector3(p.hold.cua.w, p.hold.cua.h, 1) * .45), p.pos + b.y * .08))

@@ -8,7 +8,7 @@ const MODS := { # nombre, qué hace, chatarra, nivel
 const CUERPOS := ["Olla", "Radio", "Televisor", "Escafandra", "Cafetera"]; const GORROS := ["Nada", "Antena", "Hélice", "Galera", "Lámpara", "Periscopio", "Corona", "Moño"]; const INSIGNIAS := ["Nada", "Estrella", "Corazón", "Tuerca", "Mate", "Trébol"]
 const COLORES := ["#2f8f86", "#d98a2b", "#e8dcc0", "#5a7f3c", "#3f5f9a", "#8a4a8f", "#c95f7f", "#3a3a40", "#8fb8c9", "#a8402c", "#d9c23a", "#7a5a3a"]; const LUCES := ["#7dfff0", "#ffc24a", "#9dff6a", "#ff7ad0", "#8fb0ff", "#ff7a4a"]
 const SIN := 60.0 # lo que se aguanta sin pila
-var nombre := ""; var look := {"cuerpo": 0, "gorro": 1, "insignia": 1, "c1": 0, "c2": 2, "luz": 0}; var puesta = null; var carga = null; var pilas := [null, null, null, null, null, null]; var mods := [null, null, null]; var caja := []
+var nombre := ""; var look := {"cuerpo": 0, "gorro": 1, "insignia": 1, "c1": 0, "c2": 2, "luz": 0}; var puesta = null; var carga = null; var pilas := [null, null, null, null, null, null]; var mods := [null, null, null]; var caja := []; var arm := [null, null, null]; var mun := {"pistola": 0, "fusil": 0, "recortada": 0, "rayos": 0}; var bolsa := [] # armas en las fundas, balas y lo que se juntó explorando
 var resto := SIN; var apagado := false; var _aviso := 99; var _bajo := false; var _g := 0.0
 
 func _init(guardado = null) -> void:
@@ -26,8 +26,12 @@ func _lee(v: Dictionary) -> void:
 	look = mira_look(v.get("look")); nombre = str(v.get("nombre", nombre)).left(16); puesta = v.puesta if es_pila(v.get("puesta")) else null; carga = v.carga if es_pila(v.get("carga")) else null; resto = clampf(float(v.get("resto", SIN)), 1, SIN)
 	for i in 6: pilas[i] = v.pilas[i] if v.get("pilas") is Array and i < v.pilas.size() and es_pila(v.pilas[i]) else null
 	for i in 3: mods[i] = v.mods[i] if v.get("mods") is Array and i < v.mods.size() and MODS.has(v.mods[i]) else null
+	if v.get("arm") is Array and v.arm.size() == 3:
+		for i in 3: arm[i] = v.arm[i] if v.arm[i] is Dictionary and v.arm[i].get("arma") is String else null
+	for k in mun: mun[k] = maxi(0, int(v.mun.get(k, 0))) if v.get("mun") is Dictionary else 0
+	bolsa = v.bolsa.filter(func(d): return d is Dictionary) if v.get("bolsa") is Array else []
 	caja = v.get("caja", []).filter(func(k): return MODS.has(k)) if v.get("caja") is Array else []
-func datos() -> Dictionary: return {"v": 1, "nombre": nombre, "look": look, "puesta": puesta, "carga": carga, "pilas": pilas, "mods": mods, "caja": caja, "resto": resto}
+func datos() -> Dictionary: return {"v": 1, "nombre": nombre, "look": look, "puesta": puesta, "carga": carga, "pilas": pilas, "mods": mods, "caja": caja, "resto": resto, "arm": arm, "mun": mun, "bolsa": bolsa}
 static func abrir():
 	var v: Variant = FileAccess.open(ARCHIVO, FileAccess.READ).get_var() if FileAccess.file_exists(ARCHIVO) else null
 	return new(v)

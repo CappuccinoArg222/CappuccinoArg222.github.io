@@ -6,7 +6,7 @@ const FILAS := 96; const ART := 16; const COLS := 56
 const CORTES := [[7, 8], [9, 11, 13], [10, 12, 14], [2, 4], [3, 5], [11, 13], [12, 14], [4], [5]] # cabeza, brazos, piernas, antebrazos, canillas
 const TOCON := [1.15, 1.1, 1.1, 1.65, 1.65, .9, .9, 1.2, 1.2]
 class Cuerpo: # estado visual de una persona; x, z siguen a la simulación con suavidad
-	var x := 0.0; var z := 0.0; var fila := 0; var px := 0.0; var pz := 0.0; var v := 0.0; var a := 0.0; var l := 0.0; var f := 0.0; var s := 0.0; var h := 1.72; var sig := -1; var partes := []; var visto := 0; var cut := 0; var sg := 0.0; var M := {}; var lado := 1.0; var ar := 0.0
+	var x := 0.0; var z := 0.0; var fila := 0; var px := 0.0; var pz := 0.0; var v := 0.0; var a := 0.0; var l := 0.0; var f := 0.0; var s := 0.0; var h := 1.72; var sig := -1; var partes := []; var visto := 0; var cut := 0; var sg := 0.0; var M := {}; var lado := 1.0; var ar := 0.0; var pe := 0.0; var tic := 0.0; var tx := 0.0; var tz := 0.0
 var lotes := {}; var sombra: Lote; var H := PackedVector4Array(); var img: Image; var tex: ImageTexture; var libres := []; var firma := -1; var cuadro := 0; var t := 0.0; var activos := {}; var sueltos := []; var tocones: Lote; var sangra := Callable(); var gore := true; static var fecha := "" # en las fechas la gente se viste distinto
 var SK; var HA; var SH; var PA; var ME; var BO; var RC := {}; const W := Color(1, 1, 1); const ADORNOS := ["acc.canasto", "acc.hombrera", "acc.mochila", "acc.antiparras", "acc.puas"] # de lejos no se notan
 
@@ -58,6 +58,9 @@ func _uno(c: Dictionary, role: String, dt: float, ojo: Vector3, mira: Vector3, l
 	if (cuadro + g.fila) % cada == 0:
 		if bicho: _bicho(c, g, dt, D)
 		elif kind == "mascota": _mascota(c, g, dt, ojo, D)
+		elif kind in ["palido", "reptil", "raider", "boss"]: # los enemigos se mueven a saltitos, como en una consola vieja: 15 poses por segundo
+			g.pe += dt * cada
+			if g.pe > .066: _persona(c, g, role, g.pe, ojo, D); g.pe = 0.0
 		else: _persona(c, g, role, dt * cada, ojo, D)
 	lista.append(g); return fir * 31 + g.fila * 4096 + g.sig
 
@@ -77,7 +80,7 @@ func aspecto(c: Dictionary, role: String) -> Dictionary:
 		for e in l:
 			if e[0].begins_with("acc.pelo"): e[2] = A.pelo
 		return A
-	if kind == "palido": A.merge({"cuerpo": "palido", "piel": Color(.27, .29, .23), "pan": Color(.13, .10, .08), "ojos": 2.0, "barba": 0.0}, true); return A
+	if kind == "palido" or kind == "reptil": A.merge({"cuerpo": "palido", "piel": [Color(.17, .175, .14), Color(.20, .175, .155), Color(.14, .16, .155)][s % 3] if kind == "palido" else Color(.20, .11, .09), "pan": Color(.07, .055, .05) if kind == "palido" else Color(.19, .105, .085), "ropa": Color(.19, .105, .085) if kind == "reptil" else SH[(s >> 5) % 10] * .45, "ojos": 2.0, "barba": 0.0}, true); return A
 	if kind == "raider" or kind == "boss":
 		A.ropa = [Color(.22, .07, .045), Color(.11, .10, .09), Color(.19, .13, .07)][s % 3]; A.pan = PA[4]; var j: String = c.get("j", "")
 		match j:
@@ -114,13 +117,16 @@ func aspecto(c: Dictionary, role: String) -> Dictionary:
 	return A
 
 func _persona(c: Dictionary, g: Cuerpo, role: String, dt: float, ojo: Vector3, D: float) -> void:
-	var s: int = c.seed; var st: String = c.get("st", ""); var kind: String = c.get("kind", ""); var foe := kind != "" and kind != "amigo"; var boss := kind == "boss"; var pal := kind == "palido"; var bot := kind == "" and not c.has("look") and s % 11 == 0; var h := float(c.get("alto", 1.22 if boss else (1.03 if foe else .95 + rnd(s) * .1)))
+	var s: int = c.seed; var st: String = c.get("st", ""); var kind: String = c.get("kind", ""); var foe := kind != "" and kind != "amigo"; var boss := kind == "boss"; var rep := kind == "reptil"; var pal := kind == "palido" or rep; var caza := st == "caza"; var bot := kind == "" and not c.has("look") and s % 11 == 0; var h := float(c.get("alto", 1.22 if boss else (1.09 if kind == "palido" else 1.03 if foe else .95 + rnd(s) * .1)))
 	var v := Vector2(g.x - g.px, g.z - g.pz).length() / maxf(dt, .001); g.px = g.x; g.pz = g.z; g.v = lerpf(g.v, minf(v, 3.4), 1 - exp(-dt * 10)); g.a = lerp_angle(g.a, c.ang, 1 - exp(-dt * 9)); g.h = 1.72 * h
 	var w := minf(1, g.v / 1.1); var run := clampf((g.v - 1.5) / .8, 0, 1); g.f += g.v * dt * (4.3 - run) / h; var cut: int = c.get("cut", 0); var cojo := cut & 0b110011000 != 0; var caido := st == "down"; var dn := minf(1, float(c.get("caida", 0.0)) * 2.4) if caido else 0.0; dn = dn * dn * (3 - 2 * dn)
-	g.ar = lerpf(g.ar, 1.0 if cojo and not caido else 0.0, 1 - exp(-dt * 5)); var ar := g.ar
+	g.ar = lerpf(g.ar, 1.0 if cojo and not caido and not rep else 0.0, 1 - exp(-dt * 5)); var ar := g.ar
+	g.tic -= dt # espasmos: la cabeza y el torso saltan de golpe
+	if pal and g.tic < 0: g.tic = randf_range(.12, .4) if randf() < .55 else randf_range(1.2, 3.6); g.tx = randf_range(-1, 1) * (1.0 if g.tic < .5 else .3); g.tz = randf_range(-1, 1) * (1.0 if g.tic < .5 else .35)
 	g.s = lerpf(g.s, 1.0 if c.get("fear", false) else 0.0, 1 - exp(-dt * 7)); var sc := g.s; var hurt: float = maxf(0, c.get("hurt", 0.0)) * 2; var sn := sin(g.f); var cs := cos(g.f); var br := sin(t * 1.6 + s); g.sg = maxf(g.sg, minf(1, 1.0 - float(c.get("hp", 1.0)) / maxf(.01, float(c.get("max", 1.0))))) if gore and foe else 0.0
 	var root := Transform3D(Basis(Vector3.UP, g.a) * Basis.from_scale(Vector3(h, h, h)), Vector3(g.x, float(c.get("y", 0.0)) - maxf(0, float(c.get("hunde", 0.0))), g.z)); var espalda := g.lado > 0
 	if dn: root = root * Transform3D(Basis(Vector3.RIGHT, dn * (-1.5 if espalda else 1.5)) * Basis(Vector3.UP, g.lado * dn * .35), Vector3(0, .1 * dn, 0)) * Transform3D(Basis.IDENTITY, Vector3(0, -.12 * dn, 0))
+	elif rep: root = root * Transform3D(Basis(Vector3.RIGHT, 1.18 + sin(g.f * 2) * .06 * w), Vector3(0, -.30 + absf(sn) * .04 * w, -.42))
 	elif ar > .02: root = root * Transform3D(Basis(Vector3.RIGHT, ar * 1.42), Vector3(0, .12 * ar, -.6 * ar))
 	var look := sin(t * .55 + s) * .35 * (1 - w); var gx := sin(t * .8 + s * 2) * .5
 	if D < 3.4 and not caido:
@@ -148,13 +154,14 @@ func _persona(c: Dictionary, g: Cuerpo, role: String, dt: float, ojo: Vector3, D
 	for e in [-1, 1]:
 		var th: float = -e * sn * (.5 + run * .35) * w; var kn: float = (.12 + maxf(0, e * cs) * (.95 + run * .5)) * w; th = th * (1 - sc) - 1.12 * sc; kn = kn * (1 - sc) + 2.0 * sc
 		if warn and st == "queue" and e > 0 and w < .1: th -= maxf(0, sin(t * 9)) * .06
-		if pal: th -= .28; kn += .45
+		if rep: th = -1.9 - e * sin(g.f * 1.6) * .75 * w; kn = 1.7 + e * cos(g.f * 1.6) * .6 * w
+		elif pal: th -= .28; kn += .45 + (sin(t * 21 + s) * .1 if g.tic < .4 else 0.0)
 		if c.get("monta", false): th = -1.25; kn = 1.35
 		if ar > .02: th = lerpf(th, .1 - e * sin(g.f * 1.3) * .35, ar); kn = lerpf(kn, .5 + e * sin(g.f * 1.3) * .5, ar)
 		if dn: th = lerpf(th, (.25 if e == int(g.lado) else -.12) * (1.0 if espalda else .4), dn); kn = lerpf(kn, .9 if e == int(g.lado) else .15, dn)
-		var a := J(pel, e * .08, -.02, 0, th, 0, e * (.03 + dn * .16)); var q := 0 if e < 0 else 1; M[2 + q] = a; M[4 + q] = J(a, 0, -.42, 0, kn)
-	var habla: bool = c.get("say", "") != "" or c.get("habla", false); var lean := .05 * w + run * .22 + sc * .5 - hurt * .5 + (.12 if st == "pick" else 0.0) + (.42 if pal else 0.0) - ar * .35 - dn * .1; var tor := J(pel, 0, .06, 0, lean + br * .012, -sn * .16 * w + (sin(t * 40) * .1 if hurt and not caido else 0.0), sin(t * 9 + s) * .1 if pal and w > .1 else 0.0); M[6] = tor
-	M[7] = J(tor, 0, .52, .01, -lean * .7 + sc * .5 - ar * .7 + dn * .25 + (sin(t * 9) * .05 if habla else 0.0), (g.l + sn * .1 * w) * (1 - dn) + dn * g.lado * .7, sin(t * .8 + s) * .04 + (.35 * sin(t * 3 + s) if pal else 0.0)); M[8] = J(tor, 0, .49, 0)
+		var a := J(pel, e * .08, -.02, 0, th, 0, e * (.03 + dn * .16 + (.55 if rep and not dn else 0.0))); var q := 0 if e < 0 else 1; M[2 + q] = a; M[4 + q] = J(a, 0, -.42, 0, kn)
+	var habla: bool = c.get("say", "") != "" or c.get("habla", false); var lean := .05 * w + run * .22 + sc * .5 - hurt * .5 + (.12 if st == "pick" else 0.0) + ((.42 + g.tx * .16) if pal and not rep else 0.0) - ar * .35 - dn * .1; var tor := J(pel, 0, .06, 0, lean + br * .012, -sn * .16 * w + (sin(t * 40) * .1 if hurt and not caido else 0.0), sin(t * 9 + s) * .1 if pal and w > .1 else 0.0); M[6] = tor
+	M[7] = J(tor, 0, .52, .01, (-1.25 + g.tx * .3 if rep and not dn else 0.0) - lean * .7 + sc * .5 - ar * .7 + dn * .25 + (sin(t * 9) * .05 if habla else 0.0), (g.l + sn * .1 * w) * (1 - dn) + dn * g.lado * .7, sin(t * .8 + s) * .04 + ((g.tz * .75) if pal else 0.0)); M[8] = J(tor, 0, .49, 0)
 	var bk := canasta and not role and not foe; var cruza := not foe and st == "queue" and warn and w < .1; var apunta: bool = c.get("aim", false); var j: String = c.get("j", ""); var golpe: float = maxf(0, c.get("golpe", 0.0))
 	for e in [-1, 1]:
 		var q: float = e * sn; var ax := q * (.45 + run * .5) * w + br * .02; var az: float = e * (.09 + run * .05); var ex := -.22 - .25 * w - run * .9; var ay := 0.0
@@ -168,7 +175,9 @@ func _persona(c: Dictionary, g: Cuerpo, role: String, dt: float, ojo: Vector3, D
 		elif (st == "out" and habla and e > 0) or c.get("saluda", false) and e > 0: ax = -2.5; ex = -.35; az = .25 + sin(t * 9) * .3
 		elif habla and w < .1: ax = -.45 - sin(t * 3.1 + e) * .2; ex = -.9 + sin(t * 4.3 + e * 2) * .3
 		elif (bolsa or bk) and e < 0: ax *= .25; ex = -.12
-		if pal: ax = -1.35 + sin(t * 4 + e * 1.4 + s) * .22 - golpe * .9; ex = -.5 - sin(t * 5 + e) * .3; az = e * .12
+		if rep: ax = -2.75 + e * sin(g.f * 1.6) * .8 * w - golpe * .6 * maxf(0, e); ex = -.35 - absf(cos(g.f * 1.6 + e)) * .5; az = e * (.55 - golpe * .4) # los brazos hacen de patas delanteras
+		elif pal and caza: ax = -1.5 + sin(t * 9 + e * 1.4 + s) * .28 - golpe * 1.1; ex = -.35 - sin(t * 11 + e) * .3; az = e * (.12 + g.tz * .2)
+		elif pal: ax = -.25 + sin(t * 2.2 + e + s) * .14 + g.tx * .2; ex = -.28; az = e * .06 # quieto, con los brazos colgando
 		elif foe and j != "patrona":
 			if e > 0: var r := sin(t * 8) if trabaja else sin(g.f * .5); ax = -1.3 - r * .55 - golpe * 1.3; ex = -.7
 			if st == "run": ax = -2.4 + q * .5; ex = -.6
@@ -177,7 +186,8 @@ func _persona(c: Dictionary, g: Cuerpo, role: String, dt: float, ojo: Vector3, D
 		if ar > .02: var r := sin(g.f * 1.3 + (0.0 if e > 0 else PI)); ax = lerpf(ax, -2.5 - r * .45, ar); ex = lerpf(ex, -.5 + r * .45, ar); az = lerpf(az, e * .35, ar)
 		if sc > .05: ax = ax * (1 - sc) - 2.55 * sc + sin(t * 24) * .04 * sc; ex = ex * (1 - sc) - 1.5 * sc; az = az * (1 - sc) - e * .25 * sc
 		if dn: ax = lerpf(ax, -.5 * g.lado * e, dn); az = lerpf(az, e * (.9 + .5 * rnd(s + e)), dn); ex = lerpf(ex, -.5, dn)
-		var a := J(tor, e * .185, .415, 0, ax, ay, az); var fo := J(a, 0, -.27, 0, ex); var k := 0 if e < 0 else 1; M[9 + k] = a; M[11 + k] = fo
+		var a := J(tor, e * .185, .415, 0, ax, ay, az); if pal: a.basis = a.basis.scaled_local(Vector3(.9, 1.22 if not rep else 1.34, .9))
+		var fo := J(a, 0, -.27, 0, ex); var k := 0 if e < 0 else 1; M[9 + k] = a; M[11 + k] = fo
 		if e > 0: M[14] = J(fo, 0, 0, 0, 1.47 if apunta else -.5)
 		else: M[13] = J(fo, 0, 0, 0, -ax - ex - lean, 0, -az)
 	if g.sig != sig:
@@ -190,7 +200,7 @@ func _persona(c: Dictionary, g: Cuerpo, role: String, dt: float, ojo: Vector3, D
 	for i in 15:
 		if M.has(i): pon(o + i * 3, M[i])
 	if g.get_meta("espejo", false): pon(o + 45, M[9] * Transform3D(Basis.from_scale(Vector3(-1, 1, 1)), Vector3.ZERO))
-	var pe := fmod(t + rnd(s) * 9, 3.4 + rnd(s + 1) * 2); H[o + 52] = Vector4(1.0 if caido else (1 - absf(pe - .09) / .09 if pe < .18 else .12 + sc * -.12), (.35 + .45 * absf(sin(t * 11 + sin(t * 5.3) * 2)) if habla else (.7 if sc > .5 or pal else 0.0)), 1.0 if foe or warn else -sc * .6, g.sg); H[o + 53] = Vector4(gx, clampf((ojo.y - 1.6 * h) * .6, -1, 1) if D < 3.4 else 0.0, g.get_meta("barba", 0.0), g.get_meta("ojos", 0.0))
+	var pe := fmod(t + rnd(s) * 9, 3.4 + rnd(s + 1) * 2); H[o + 52] = Vector4(1.0 if caido else (1 - absf(pe - .09) / .09 if pe < .18 else .12 + sc * -.12), (.35 + .45 * absf(sin(t * 11 + sin(t * 5.3) * 2)) if habla else (.7 if sc > .5 else (1.35 if pal and (caza or golpe > 0) else (.55 if pal else 0.0)))), 1.0 if foe or warn else -sc * .6, maxf(g.sg, .42 if pal and gore else 0.0)); H[o + 53] = Vector4(gx, clampf((ojo.y - 1.6 * h) * .6, -1, 1) if D < 3.4 else 0.0, g.get_meta("barba", 0.0), g.get_meta("ojos", 0.0))
 	if cut != g.cut and gore:
 		for i in 9:
 			if cut & ~g.cut & (1 << i): _separa(c, g, i, D)
