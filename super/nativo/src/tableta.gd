@@ -1,0 +1,188 @@
+extends "res://src/pantalla.gd"
+## Tableta de gestión: 12 pestañas. Port de super/src/ui.js.
+const Sim := preload("res://src/sim.gd")
+const TABS := [["inicio", "Inicio"], ["compras", "Compras"], ["precios", "Precios"], ["licencias", "Licencias"], ["muebles", "Muebles"], ["local", "Local"], ["personal", "Personal"], ["mejoras", "Mejoras"], ["banco", "Banco"], ["objetivos", "Objetivos"], ["online", "Online"], ["ajustes", "Ajustes"]]
+var tab := "inicio"; var page := 0; var cart := {}; var cat := ""; var sum = null; var sure: Variant = null; var sim: Sim; var S: Dictionary
+func pk(c: float) -> String: return Datos.pesoK(roundi(c))
+func ps(c: int) -> String: return Datos.peso(c)
+func ir(t: String) -> void: tab = t; page = 0; sucia = true
+func pinta() -> void:
+	sim = app.sim; S = sim.S; fondo(C.bg); draw_rect(Rect2(0, 0, 220, 800), col(C.side)); title("SÚPER BARRIO", 110, 38, 27, C.gold, "center", 200)
+	for i in TABS.size():
+		var k: String = TABS[i][0]; var y := 70 + i * 60; var on := tab == k; btn("t" + k, "", 10, y, 200, 54, ir.bind(k), {"bg": C.bg if on else C.side2, "r": 12}); text(TABS[i][1], 28, y + 28, 23, C.gold if on else C.ink, "left", 160, 700)
+		var d: int = S.orders.size() if k == "online" else (Datos.LIC.filter(func(l): return not S.lic.has(l.id) and l.lvl <= S.lvl and l.cost <= S.money).size() if k == "licencias" else 0)
+		if d: rect(168, y + 13, 32, 28, C.red, 14); text(d, 184, y + 28, 18, "#ffffff", "center", 28, 700)
+	rect(236, 14, 1028, 62, C.card); title(pk(S.money), 256, 46, 36, C.red if S.money < 0 else C.green); text("Día %d" % S.day, 520, 46, 24, C.ink, "left", 120, 700); text(reloj(S.t), 640, 46, 24, C.soft); text("Nivel %d" % S.lvl, 750, 46, 24, C.ink, "left", 120, 700); rect(868, 36, 200, 20, C.line, 10); rect(868, 36, maxf(20, 200 * S.xp / Datos.need(S.lvl)), 20, C.gold, 10)
+	text("Fama %d %%" % roundi(S.rep), 1090, 46, 22, C.green if S.rep > 60 else (C.ink if S.rep > 35 else C.red), "left", 110); btn("x", "X", 1206, 20, 50, 50, func(): app.cerrar_tableta(), {"bg": C.red, "px": 26})
+	if sum: resumen()
+	else: call(tab)
+func head(t: String, s := "") -> void:
+	title(t, 240, 110, 40, C.gold)
+	if s: text(s, 1256, 110, 20, C.soft, "right", 700)
+func lista(a: Array, per: int, fn: Callable) -> void:
+	var P := maxi(1, ceili(a.size() / float(per))); page = mini(page, P - 1)
+	if P > 1: btn("pa", "<", 1000, 744, 76, 46, func(): page -= 1, {"bg": C.side2, "on": page > 0}); text("%d / %d" % [page + 1, P], 1128, 768, 22, C.ink, "center"); btn("pn", ">", 1180, 744, 76, 46, func(): page += 1, {"bg": C.side2, "on": page < P - 1})
+	for i in mini(per, a.size() - page * per): fn.call(a[page * per + i], i)
+func icono(p: Dictionary, x: float, y: float, s: float) -> void: draw_texture_rect_region(app.mundo.textura("atlas"), Rect2(x, y, s, s), Rect2((int(p.i) % 10) * 204.8, (int(p.i) / 10) * 204.8, 204.8, 204.8))
+func cats() -> Array: # catálogo filtrado por licencia
+	var own: Array = Datos.LIC.filter(func(l): return S.lic.has(l.id)); var many := own.size() > 8
+	if cat and not S.lic.has(cat): cat = ""
+	var W := minf(118, 1016.0 / (own.size() + 1) - 6); var L := [{"id": "", "name": "Todo", "color": C.side2}] + own
+	for i in L.size():
+		var l: Dictionary = L[i]; var x := 240 + i * (W + 6); var on: bool = cat == l.id; btn("c" + l.id, "" if many and l.id else l.name.split(" ")[0], x, 132, W, 48, func(): cat = l.id; page = 0, {"bg": C.gold if on else l.color, "fg": C.dark if on else "#ffffff", "px": 17, "r": 10})
+		if many and l.id:
+			for p in Datos.PROD:
+				if p.lic == l.id: icono(p, x + W / 2 - 20, 136, 40); break
+	if cat: title(Datos.lic(cat).name, 390, 112, 28, C.soft)
+	return Datos.PROD.filter(func(p): return S.lic.has(p.lic) and (not cat or p.lic == cat))
+
+func inicio() -> void:
+	var t: Dictionary = S.today; var fase: String = S.phase; head("Tu supermercado", {"pre": "Cerrado: prepará todo con calma, el reloj no corre", "open": "%d clientes ahora" % sim.cust.size(), "closing": "Cerrando: terminá de atender", "closed": "Jornada terminada"}[fase])
+	if fase == "pre": btn("open", "Abrir el súper", 240, 140, 330, 76, func(): app.abrir(), {"px": 30})
+	elif fase == "closed": btn("end", "Cerrar el día", 240, 140, 330, 76, func(): app.cerrar_dia(), {"px": 30, "bg": C.blue})
+	else: rect(240, 140, 330, 76, C.card); text(reloj(S.t) + " de 21:00", 405, 178, 28, C.ink, "center", 300, 700)
+	rect(586, 140, 670, 76, "#5a4318" if S.event else C.card); text(S.event.t if S.event else "Día normal", 606, 164, 25, C.ink, "left", 630, 700); text(S.event.d if S.event else "Sin novedades en el barrio", 606, 195, 20, C.soft, "left", 630)
+	var L := [["Ventas de hoy", pk(t.get("rev", 0))], ["Clientes", t.get("cust", 0)], ["Se fueron sin pagar", t.get("lost", 0)], ["Lo vieron caro", t.get("pricey", 0)], ["No encontraron", t.get("missing", 0)]]
+	for i in 5: var x := 240 + i * 205; rect(x, 232, 196, 100, C.card); text(L[i][0], x + 16, 258, 17, C.soft, "left", 170); title(L[i][1], x + 16, 300, 34, C.red if i > 1 and L[i][1] else C.ink, "left", 170)
+	if S.tut < Datos.TUT.size(): rect(240, 348, 1016, 110, C.side); text("Primeros pasos %d de %d" % [S.tut + 1, Datos.TUT.size()], 262, 372, 18, C.gold, "left", 500, 700); title(Datos.TUT[S.tut][0], 262, 405, 30, "#ffffff", "left", 780); text(Datos.TUT[S.tut][1], 262, 438, 20, "#e0d2a8", "left", 780); btn("sk", "Saltar guía", 1080, 376, 156, 54, func(): S.tut = 99, {"bg": C.side2, "px": 19})
+	else:
+		var l = null
+		for q in Datos.LIC:
+			if not S.lic.has(q.id): l = q; break
+		rect(240, 348, 1016, 110, C.card); text("Próxima meta", 262, 374, 18, C.soft); title("Licencia de %s: nivel %d, %s" % [l.name, l.lvl, pk(l.cost)] if l else ("Tu súper es leyenda en todo el páramo" if S.won else "Llegá al nivel %d con el local completo" % Datos.LAST), 262, 415, 30, C.ink, "left", 970)
+	text("Últimos días", 240, 490, 22, C.ink, "left", 300, 700); var H: Array = S.hist.slice(-14); var mx := 1.0; rect(240, 510, 640, 220, C.card)
+	for q in H: mx = maxf(mx, q.rev)
+	for i in H.size():
+		var q: Dictionary = H[i]; var x := 262 + i * 43; var a: float = 150 * q.rev / mx; var n: float = 150 * maxf(0, q.net) / mx
+		if a > 1: rect(x, 690 - a, 30, a, "#7d7a45", 5)
+		if n > 1: rect(x, 690 - n, 30, n, C.green, 5)
+		text(q.day, x + 15, 708, 14, C.soft, "center")
+	if H.is_empty(): text("Acá vas a ver ventas (claro) y ganancia (verde)", 560, 620, 20, C.soft, "center", 600)
+	rect(896, 510, 360, 220, C.card); text("Por acabarse en góndola", 914, 536, 19, C.soft, "left", 330, 700); var low := sim.products().map(func(p): return [sim.stockOf(p.id), p]); low.sort_custom(func(a, b): return a[0] < b[0])
+	for i in mini(5, low.size()): var p: Dictionary = low[i][1]; text(p.name, 914, 570 + i * 32, 19, C.ink, "left", 190); text("%d + %d en cajas" % [low[i][0], sim.boxedOf(p.id)], 1240, 570 + i * 32, 17, C.soft if low[i][0] else C.red, "right", 150)
+
+func compras() -> void:
+	var L := cats(); var tot := sim.cartCost(cart); head("Compras", "Una caja por toque. Llegan a la vereda en unos segundos")
+	lista(L, 10, func(p, i):
+		var x: int = 240 + (i % 2) * 512; var y: int = 188 + (i / 2) * 100; var n: int = cart.get(p.id, 0); var k: float = S.mk[p.id]; rect(x, y, 504, 92, C.card); icono(p, x + 8, y + 8, 76); text(p.name, x + 96, y + 24, 22, C.ink, "left", 240, 700); text("%s · caja de %d" % [ps(sim.cost(p) * p.box), p.box], x + 96, y + 50, 18, C.green if k < .92 else (C.red if k > 1.1 else C.soft), "left", 240); text("Góndola %d · cajas %d" % [sim.stockOf(p.id), sim.boxedOf(p.id)], x + 96, y + 74, 16, C.soft, "left", 240)
+		btn("m" + p.id, "−", x + 346, y + 20, 48, 52, func(): _menos(p.id, n), {"bg": C.off, "fg": C.ink, "on": n > 0, "px": 30}); title(n, x + 416, y + 47, 30, C.green if n else C.soft, "center"); btn("p" + p.id, "+", x + 440, y + 20, 54, 52, func(): cart[p.id] = n + 1, {"px": 30}))
+	rect(240, 692, 1016, 46, "#35321f", 12); text("Total " + ps(tot), 258, 716, 24, C.red if tot > S.money else C.ink, "left", 330, 700); btn("auto", "Llenar con lo que falta", 610, 693, 270, 44, func(): _llenar(L, tot), {"bg": C.blue, "px": 19, "r": 10}); btn("clr", "Vaciar", 890, 693, 110, 44, func(): cart = {}, {"bg": C.mute, "px": 19, "r": 10, "on": tot > 0}); btn("buy", "Pedir ahora", 1010, 693, 246, 44, func(): _pedir(), {"on": tot > 0 and tot <= S.money, "px": 21, "r": 10})
+func _menos(id: String, n: int) -> void:
+	if n > 1: cart[id] = n - 1
+	else: cart.erase(id)
+func _llenar(L: Array, tot: int) -> void:
+	var left: float = S.money * .8 - tot
+	for p in L:
+		if not cart.has(p.id) and sim.stockOf(p.id) + sim.boxedOf(p.id) < p.box * 1.2:
+			var c: int = sim.cost(p) * p.box
+			if c < left: cart[p.id] = 1; left -= c
+func _pedir() -> void:
+	if sim.order(cart): cart = {}; app.tut(5); app.snd.suena("cash")
+
+func precios() -> void:
+	var L := cats(); head("Precios", "El precio de mercado cambia un poco cada día"); btn("all", "Todo al mercado", 240, 744, 210, 46, func(): _todos(L, 1.0), {"bg": C.blue, "px": 19}); btn("all8", "Todo +8 %", 460, 744, 160, 46, func(): _todos(L, 1.08), {"bg": C.blue, "px": 19}); app.tut(2)
+	lista(L, 9, func(p, i):
+		var y: int = 186 + i * 61; var v: int = S.price[p.id]; var m := sim.market(p); var c := sim.cost(p); var w_ := sim.want(p); var st := maxi(5, roundi(m * .04 / 5) * 5); rect(240, y, 1016, 56, C.card, 10); icono(p, 246, y + 5, 46); text(p.name, 302, y + 29, 21, C.ink, "left", 215, 700); text("Costo " + ps(c), 530, y + 29, 18, C.soft, "left", 140); text("Mercado " + ps(m), 676, y + 29, 18, C.soft, "left", 160)
+		btn("l" + p.id, "−", 846, y + 6, 48, 44, func(): sim.setPrice(p.id, v - st), {"bg": C.off, "fg": C.ink, "px": 28}); title(ps(v), 962, y + 30, 25, C.red if v < c else C.ink, "center", 128); btn("h" + p.id, "+", 1030, y + 6, 48, 44, func(): sim.setPrice(p.id, v + st), {"bg": C.off, "fg": C.ink, "px": 28})
+		var q: Array = ["Perdés plata", C.red] if v < c else (["Se vende solo", C.green] if w_ > .93 else (["Aceptable", C.blue] if w_ > .7 else (["Caro", "#b8791a"] if w_ > .35 else ["Muy caro", C.red]))); text(q[0], 1244, y + 29, 18, q[1], "right", 155, 700))
+func _todos(L: Array, k: float) -> void:
+	for p in L: sim.setPrice(p.id, sim.market(p) * k)
+func licencias() -> void:
+	head("Licencias", "%d de %d" % [S.lic.size(), Datos.LIC.size()])
+	lista(Datos.LIC, 6, func(l, i):
+		var x: int = 240 + (i % 2) * 512; var y: int = 140 + (i / 2) * 200; var own: bool = S.lic.has(l.id); var ok: bool = S.lvl >= l.lvl; var L: Array = Datos.PROD.filter(func(p): return p.lic == l.id); rect(x, y, 504, 190, C.card); rect(x, y, 12, 190, l.color, 6); title(l.name, x + 30, y + 30, 28, C.ink, "left", 300); text("Tuya" if own else (pk(l.cost) if ok else "Nivel %d" % l.lvl), x + 488, y + 30, 22, C.green if own else (C.ink if ok else C.red), "right", 160, 700); var donde := []
+		for k in L.size():
+			icono(L[k], x + 30 + k * 76, y + 56, 68)
+			if not donde.has(Datos.STORE[L[k].keep]): donde.append(Datos.STORE[L[k].keep])
+		text("%d productos · %s" % [L.size(), " y ".join(donde)], x + 30, y + 152, 18, C.soft, "left", 260)
+		if not own: btn("b" + l.id, "Comprar" if ok else "Bloqueada", x + 330, y + 132, 158, 46, func(): _licencia(l.id), {"on": ok and S.money >= l.cost, "px": 21}))
+func _licencia(id: String) -> void:
+	if sim.buyLic(id) and id == "bebidas": app.tut(6)
+func muebles() -> void:
+	head("Muebles", "Después de comprar, elegí dónde va"); btn("mv", "Terminar de mover" if app.editar else "Mover o vender", 240, 744, 260, 46, func(): app.modo_editar(not app.editar), {"bg": C.red if app.editar else C.blue, "px": 20})
+	lista(Datos.FURN.keys(), 8, func(k, i):
+		var f: Dictionary = Datos.FURN[k]; var x: int = 240 + (i % 2) * 512; var y: int = 140 + (i / 2) * 148; var ok: bool = S.lvl >= f.lvl; rect(x, y, 504, 138, C.card); title(f.name, x + 20, y + 32, 27, C.ink, "left", 320); text(f.info, x + 20, y + 66, 19, C.soft, "left", 460); text("%s × %s m%s" % [String.num(f.w / 2.0).replace(".", ","), String.num(f.d / 2.0).replace(".", ","), " · luz %s por día" % pk(f.power) if f.has("power") else ""], x + 20, y + 92, 17, C.soft, "left", 300)
+		text("Tenés %d" % S.furn.filter(func(q): return q.k == k).size(), x + 20, y + 118, 17, C.soft); text(pk(f.cost) if ok else "Nivel %d" % f.lvl, x + 488, y + 32, 23, C.ink if ok else C.red, "right", 150, 700); btn("f" + k, "Comprar", x + 336, y + 82, 152, 46, func(): app.ubicar(k), {"on": ok and S.money >= f.cost, "px": 21}))
+func local() -> void:
+	var e = Datos.EXP[S.exp] if S.exp < Datos.EXP.size() else null; var d = Datos.DEPO[S.dep] if S.dep < Datos.DEPO.size() else null; var q := sim.dim(); var nx := Datos.size(S.exp + 1); head("Local", "Salón de %d × %d m" % [q.x, q.y])
+	rect(240, 140, 504, 200, C.card); title("Ampliar el salón", 262, 172, 28); text("Pasa a %d × %d m" % [nx.x, nx.y] if e else "Tamaño máximo", 262, 208, 21, C.soft); text("Ampliación %d de %d" % [S.exp, Datos.EXP.size()], 262, 238, 19, C.soft)
+	if e: btn("ex", "Nivel %d" % e.lvl if S.lvl < e.lvl else pk(e.cost), 262, 268, 220, 54, func(): sim.expand(), {"on": S.lvl >= e.lvl and S.money >= e.cost})
+	rect(752, 140, 504, 200, C.card); title("Ampliar el depósito" if S.dep else "Abrir el depósito", 774, 172, 28); text(("Más" if S.dep else "Un") + " lugar para estanterías" if d else "Tamaño máximo", 774, 208, 21, C.soft)
+	if d: btn("de", "Nivel %d" % d.lvl if S.lvl < d.lvl else pk(d.cost), 774, 268, 220, 54, func(): sim.expandDepo(), {"on": S.lvl >= d.lvl and S.money >= d.cost})
+	text("Color de las paredes", 240, 378, 23, C.ink, "left", 400, 700)
+	for i in Datos.WALLS.size():
+		var x := 240 + i * 170; btn("w%d" % i, "", x, 400, 160, 96, func(): S.wall = i; app.pintar(), {"bg": Datos.WALLS[i][1]}); text(Datos.WALLS[i][0], x + 80, 474, 18, "#33291f", "center", 150)
+		if S.wall == i: rect(x + 60, 416, 40, 26, C.green, 13)
+	text("Piso", 240, 536, 23, C.ink, "left", 400, 700)
+	for i in Datos.FLOORS.size(): btn("fl%d" % i, Datos.FLOORS[i][0], 240 + i * 254, 560, 244, 70, func(): S.floor = i; app.pintar(), {"bg": C.green if S.floor == i else C.card, "fg": "#ffffff" if S.floor == i else C.ink})
+	var b_ := sim.bills(); text("Ambiente %d de 60 · alquiler %s · luz %s por día" % [sim.ambience(), pk(b_.alquiler), pk(b_.luz)], 240, 680, 21, C.soft)
+func personal() -> void:
+	head("Personal", "Sueldos %s por día" % pk(sim.bills().sueldos)); var i := 0
+	for k in Datos.ROLES:
+		var r: Dictionary = Datos.ROLES[k]; var x := 240 + i * 205; var n := sim.cuantos(k); var ok: bool = S.lvl >= r.lvl; i += 1; rect(x, 140, 196, 210, C.card); title(r.name, x + 98, 166, 23, C.ink, "center", 180); _parrafo(r.info, x + 98, 198, 172, 17, C.soft); text("%d de %d · %s/día" % [n, r.max, pk(r.wage)], x + 98, 270, 17, C.ink, "center", 180); btn("h" + k, pk(r.hire) if ok else "Nivel %d" % r.lvl, x + 14, 294, 168, 44, func(): sim.hire(k), {"on": ok and S.money >= r.hire and n < r.max, "px": 20})
+	lista(S.staff, 6, func(s, j):
+		var y: int = 364 + j * 61; rect(240, y, 1016, 56, C.card, 10); text(s.name, 260, y + 29, 22, C.ink, "left", 170, 700); text(Datos.ROLES[s.role].name, 440, y + 29, 20, C.soft, "left", 220)
+		for k in 5: rect(670 + k * 26, y + 18, 20, 20, C.gold if k < s.lvl else C.line, 10)
+		text(pk(sim.wage(s)) + " por día", 820, y + 29, 18, C.soft, "left", 150); btn("tr%d" % s.id, "Capacitar " + pk(sim.trainCost(s)) if s.lvl < 5 else "Al máximo", 970, y + 6, 180, 44, func(): sim.train(s), {"on": s.lvl < 5 and S.money >= sim.trainCost(s), "px": 17}); var q: bool = str(sure) == str(s.id); btn("fi%d" % s.id, "¿Seguro?" if q else "Despedir", 1158, y + 6, 92, 44, func(): _despedir(s, q), {"bg": C.red if q else C.mute, "px": 15}))
+	if S.staff.is_empty(): text("Todavía trabajás solo. El primer cajero se puede contratar en el nivel 7.", 748, 460, 22, C.soft, "center", 900)
+func _despedir(s: Dictionary, q: bool) -> void:
+	if q: sim.fire(s); sure = null
+	else: sure = s.id
+func mejoras() -> void:
+	head("Mejoras", "Cada una tiene 5 niveles")
+	lista(Datos.UPG.keys(), 8, func(k, i):
+		var u: Dictionary = Datos.UPG[k]; var x: int = 240 + (i % 2) * 512; var y: int = 140 + (i / 2) * 148; var n := sim.upg(k); var c := sim.upgCost(k); var lv: int = u.lvl + n * 3; rect(x, y, 504, 138, C.card); title(u.name, x + 20, y + 32, 27, C.ink, "left", 330); text(u.info, x + 20, y + 66, 19, C.soft, "left", 460)
+		for j in 5: rect(x + 20 + j * 44, y + 98, 38, 16, C.gold if j < n else C.line, 8)
+		if n < 5: btn("u" + k, "Nivel %d" % lv if S.lvl < lv else pk(c), x + 330, y + 82, 158, 46, func(): sim.buyUpg(k), {"on": S.lvl >= lv and S.money >= c, "px": 21})
+		else: text("Completa", x + 488, y + 106, 21, C.green, "right", 150, 700))
+func banco() -> void:
+	var b_ := sim.bills(); head("Banco", "Las cuentas se pagan al cerrar el día"); rect(240, 140, 504, 260, C.card); title("Gastos fijos de hoy", 262, 172, 26); var L := [["Alquiler", b_.alquiler], ["Luz", b_.luz], ["Sueldos", b_.sueldos], ["Cuotas", b_.cuotas], ["Total", b_.alquiler + b_.luz + b_.sueldos + b_.cuotas]]
+	for i in 5: text(L[i][0], 262, 212 + i * 37, 21, C.ink if i > 3 else C.soft, "left", 200, 700 if i > 3 else 500); text(ps(L[i][1]), 724, 212 + i * 37, 21, C.ink, "right", 200, 700 if i > 3 else 500)
+	rect(752, 140, 504, 260, C.card); title("Último cierre", 774, 172, 26)
+	if S.hist.size():
+		var q: Dictionary = S.hist[-1]; L = [["Ventas", q.rev], ["Costo de lo vendido", -q.cogs], ["Gastos fijos", -q.exp], ["Ganancia", q.net]]
+		for i in 4: text(L[i][0], 774, 212 + i * 37, 21, C.soft); text(ps(L[i][1]), 1236, 212 + i * 37, 21, C.red if L[i][1] < 0 else C.green, "right", 200, 700)
+	else: text("Todavía no cerraste ningún día", 774, 220, 20, C.soft)
+	text("Préstamos: 10 cuotas diarias, 15 % de interés", 240, 440, 23, C.ink, "left", 900, 700)
+	for i in Datos.LOANS.size():
+		var l: Dictionary = Datos.LOANS[i]; var x := 240 + i * 342; var a = sim.debe(i); rect(x, 464, 332, 190, C.card); title(pk(l.amt), x + 166, 502, 34, C.ink, "center"); text("Quedan %d cuotas de %s" % [a.left, pk(a.q)] if a else "Cuota %s por día" % pk(l.amt * .115), x + 166, 544, 19, C.soft, "center", 310)
+		if not a: btn("lo%d" % i, "Nivel %d" % l.lvl if S.lvl < l.lvl else "Pedir", x + 66, 580, 200, 52, func(): sim.loan(i), {"on": S.lvl >= l.lvl})
+func objetivos() -> void:
+	head("Objetivos", "%d de %d cumplidos" % [S.goals.size(), Datos.GOALS.size()]); var o := []
+	for i in Datos.GOALS.size(): var g: Array = Datos.GOALS[i]; o.append([g, S.goals.has(i), sim.goalVal(g[1]) / float(g[2])])
+	o.sort_custom(func(a, b): return a[2] > b[2] if a[1] == b[1] else not a[1])
+	lista(o, 10, func(e, i):
+		var g: Array = e[0]; var ok: bool = e[1]; var x: int = 240 + (i % 2) * 512; var y: int = 140 + (i / 2) * 118; var v := mini(g[2], sim.goalVal(g[1])); rect(x, y, 504, 108, "#34421f" if ok else C.card); text(g[0], x + 20, y + 30, 21, C.ink, "left", 350, 700); text("Cobrado" if ok else "Premio " + pk(g[3] * 100), x + 488, y + 30, 18, C.green, "right", 130, 700)
+		rect(x + 20, y + 66, 330, 18, C.line, 9); rect(x + 20, y + 66, maxf(18, 330.0 * v / g[2]), 18, C.green if ok else C.gold, 9); text("%s / %s" % [Datos.miles(v), Datos.miles(g[2])], x + 488, y + 76, 17, C.soft, "right", 126))
+func online() -> void:
+	head("Pedidos online", "Sacá los productos de la góndola y llevalos a la mesa de pedidos")
+	if not S.furn.any(func(f): return Datos.FURN[f.k].has("online")): text("Necesitás una Mesa de pedidos (Muebles, nivel 9).", 748, 380, 25, C.soft, "center", 900); text("Los pedidos pagan 40 % más y llegan cada mañana.", 748, 420, 21, C.soft, "center", 900); return
+	if S.orders.is_empty(): text("No quedan pedidos por hoy. Mañana llegan más.", 748, 380, 25, C.soft, "center", 900)
+	lista(S.orders, 4, func(o, i):
+		var x: int = 240 + (i % 2) * 512; var y: int = 140 + (i / 2) * 296; rect(x, y, 504, 286, C.card); title(o.name, x + 20, y + 30, 27); text(ps(o.pay), x + 484, y + 30, 24, C.green, "right", 200, 700)
+		for k in o.items.size(): var q: Dictionary = o.items[k]; var p: Dictionary = Datos.BY[q.p]; var ya: bool = q.d >= q.n; icono(p, x + 20, y + 58 + k * 38, 34); text(p.name, x + 66, y + 76 + k * 38, 20, C.soft if ya else C.ink, "left", 300); text("%d / %d" % [q.d, q.n], x + 484, y + 76 + k * 38, 21, C.green if ya else C.red, "right", 90, 700))
+func _fila(i: int, t: String, d: String, k: String, vals: Array) -> void:
+	var y := 136 + i * 74; rect(240, y, 1016, 66, C.card, 12); text(t, 260, y + 24, 22, C.ink, "left", 460, 700); text(d, 260, y + 49, 17, C.soft, "left", 480); var W := 500.0 / vals.size()
+	for j in vals.size(): var v: Variant = vals[j][1]; var on: bool = str(app.opt[k]) == str(v); btn(k + str(j), vals[j][0], 748 + j * W, y + 9, W - 8, 48, func(): app.opt[k] = v; app.guardar_opciones(), {"bg": C.green if on else C.off, "fg": "#ffffff" if on else C.ink, "px": 19})
+func ajustes() -> void:
+	head("Ajustes")
+	if page == 0:
+		_fila(0, "Postura", "Automática detecta si estás sentado y ajusta la altura", "post", [["Automática", "auto"], ["Parado", "no"], ["Sentado", "si"]]); _fila(1, "Mover con las manos", "Pellizcá en el aire y arrastrá, como una palanca", "nav", [["Sí", 1], ["No", 0]]); _fila(2, "Mano que camina", "La otra mano gira", "zurdo", [["Izquierda", 0], ["Derecha", 1]]); _fila(3, "Dirección de la palanca", "Hacia dónde es adelante, con mandos", "dir", [["Mando", "mano"], ["Mirada", "cabeza"]])
+		_fila(4, "Giro", "Por pasos marea menos", "turn", [["30°", 30], ["45°", 45], ["Suave", 0]]); _fila(5, "Teletransporte", "Saltar al punto del piso que tocás", "move", [["Sí", "smooth"], ["No", "walk"], ["Solo saltar", "tele"]]); _fila(6, "Viñeta", "Oscurece los bordes al moverte", "vig", [["Sí", 1], ["No", 0]])
+	else:
+		_fila(0, "Velocidad", "Al caminar", "vel", [["Lenta", .7], ["Normal", 1.0], ["Rápida", 1.35]]); _fila(1, "Cobro", "Rápido: el importe y el vuelto se completan solos", "fast", [["Real", 0], ["Rápido", 1]]); _fila(2, "Asaltos", "Sin asaltos ni bichos, el juego es tranquilo", "foes", [["Sí", 1], ["No", 0]]); _fila(3, "Radio", "Volumen de la música", "music", [["No", 0.0], ["Baja", .2], ["Media", .4], ["Alta", .8]]); _fila(4, "Efectos", "Volumen", "sfx", [["No", 0.0], ["Bajo", .35], ["Alto", .8]]); btn("cal", "Calibrar altura y centrar", 240, 520, 380, 56, func(): app.recentrar(), {"bg": C.blue})
+	btn("pg", "< Comodidad" if page else "Más ajustes >", 500, 672, 240, 56, func(): page = 0 if page else 1, {"bg": C.side2}); btn("gu", "Guardar ahora", 240, 672, 240, 56, func(): app.guardar(true), {"bg": C.blue}); var q: bool = str(sure) == "new"; btn("nw", "¿Borrar todo y empezar de cero?" if q else "Partida nueva", 1256 - (460 if q else 240), 672, 460 if q else 240, 56, func(): _nueva(q), {"bg": C.red if q else C.mute})
+func _nueva(q: bool) -> void:
+	if q: sure = null; app.reiniciar()
+	else: sure = "new"
+func resumen() -> void:
+	var r: Dictionary = sum; rect(300, 110, 900, 650, C.card, 24); title("Cierre del día %d" % r.day, 750, 160, 50, C.gold, "center"); var L := [["Ventas", r.rev], ["Costo de lo vendido", -r.cogs], ["Alquiler", -r.bills.alquiler], ["Luz", -r.bills.luz], ["Sueldos", -r.bills.sueldos], ["Cuotas", -r.bills.cuotas]]; var R := [["Clientes", r.cust], ["Productos", r.units], ["Se fueron por la cola", r.lost], ["Lo vieron caro", r.pricey], ["No encontraron", r.missing], ["Fama", "%d %%" % r.rep]]
+	for i in 6: text(L[i][0], 350, 226 + i * 42, 23, C.soft); text(ps(L[i][1]), 740, 226 + i * 42, 23, C.red if L[i][1] < 0 else C.ink, "right", 190, 700); text(R[i][0], 800, 226 + i * 42, 23, C.soft, "left", 250); text(R[i][1], 1150, 226 + i * 42, 23, C.red if i > 1 and i < 5 and R[i][1] > 0 else C.ink, "right", 120, 700)
+	rect(350, 480, 390, 70, "#34421f" if r.net >= 0 else "#55261a"); text("Ganancia", 370, 516, 24); title(ps(r.net), 724, 516, 32, C.green if r.net >= 0 else C.red, "right", 220)
+	text("El banco te rescató con $ 300, pero perdiste personal y fama." if r.help else ("Consejo: faltó mercadería. Tené al menos una caja de reserva de cada producto." if r.missing > r.cust * .3 else ("Consejo: la cola fue larga. Sumá una caja o un cajero." if r.lost > 3 else ("Consejo: bajá los precios que marcan Caro." if r.pricey > r.cust * .5 else ("Consejo: revisá sueldos y luz, y no compres de más." if r.net < 0 else "¡Buen trabajo! El barrio habla bien de vos.")))), 750, 596, 22, C.ink, "center", 820); btn("ok", "Empezar el día %d" % S.day, 540, 650, 420, 76, func(): sum = null, {"px": 30})
+func _parrafo(t: String, x: float, y: float, W: float, px: int, c: Variant) -> void:
+	var l := ""; var k := 0
+	for p in t.split(" "):
+		if F[500].get_string_size(l + p, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > W: text(l.strip_edges(), x, y + k * (px + 6), px, c, "center"); k += 1; l = ""
+		l += p + " "
+	text(l.strip_edges(), x, y + k * (px + 6), px, c, "center")

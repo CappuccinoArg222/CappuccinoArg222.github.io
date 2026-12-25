@@ -1,0 +1,6 @@
+.godot/
+android/
+addons/
+*.import
+*.uid
+__pycache__/
