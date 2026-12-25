@@ -24,7 +24,7 @@ Simulador de supermercado postapocalíptico y retrofuturista para Meta Quest 2 (
 | Caminar | Palanca izquierda, hacia donde apunta el mando | Mano izquierda: pellizcar en el aire y arrastrar |
 | Girar | Palanca derecha | Mano derecha: pellizcar en el aire y arrastrar a los lados. O las flechas del reloj |
 | Avanzar con una sola mano | | Mano derecha: arrastrar adelante o atrás |
-| Teletransporte | Gatillo en el piso | Pellizco corto en el piso |
+| Teletransporte (se apaga en Ajustes) | Gatillo en el piso | Pellizco corto en el piso |
 | Soltar la caja | Botón de agarre, o gatillo en el piso cercano | Pellizco corto en el piso cercano |
 | Tableta | Botón A, B, X o Y | Tocar el reloj de la muñeca izquierda con el índice |
 | Mover la tableta | Gatillo en una zona vacía y arrastrar | Pellizcar una zona vacía y arrastrar |
