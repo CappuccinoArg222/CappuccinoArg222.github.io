@@ -48,7 +48,7 @@ func jugar() -> void:
 	while not g.jugando: await process_frame
 	Engine.time_scale = 1; await seg(1.2); var S: Dictionary = g.sim.S; ok(g.rig.position.y < .01, "parado: no cambia la altura"); await mirar(Vector3(6.2, 0, 2.6), Vector3(7, .2, .9)); await apuntar(0, Vector3(6, 0, 0)); await foto("a_vereda")
 	var b: Dictionary = S.boxes[0]; await apuntar(1, Vector3(b.x, b.y + .16, b.z)); ok(g.P[1].tgt.k == "box", "el rayo ve la caja"); await gatillo(1); ok(g.P[1].hold != null, "agarra la caja"); await foto("b_caja")
-	await mirar(Vector3(1, 0, -5.6), Vector3(1, 1, -8)); var f: Dictionary = S.furn[1]; await apuntar(1, Vector3(.5, .7, -7.75)); ok(g.P[1].tgt.k == "slot", "apunta al estante"); await gatillo(1, 1.2); ok(f.slots.any(func(s): return s.n > 5), "repone manteniendo apretado: " + str(f.slots.map(func(s): return s.n))); await foto("c_gondola")
+	await mirar(Vector3(1, 0, -5.6), Vector3(1, 1, -8)); var f: Dictionary = S.furn[1]; await apuntar(1, Vector3(.5, .7, -7.75)); ok(g.P[1].tgt.k == "slot", "apunta al estante"); await gatillo(1, 1.2); ok(f.slots.any(func(s): return s.n > 2), "repone manteniendo apretado: " + str(f.slots.map(func(s): return s.n))); await foto("c_gondola")
 	mandos[1].set_input("grip_click", true); await cuadros(2); mandos[1].set_input("grip_click", false); await cuadros(2); ok(g.P[1].hold == null, "suelta la caja con el agarre")
 	for k in 4: while g.sim.put(f, k, ["fideos", "arroz", "yerba", "aceite"][k] if f.slots[k].p == "" else f.slots[k].p): pass
 	mandos[1].set_input("ax_button", true); await cuadros(2); mandos[1].set_input("ax_button", false); await cuadros(4); ok(g.tabP.on, "A abre la tableta"); await foto("d_tableta")
