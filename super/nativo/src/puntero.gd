@@ -1,4 +1,5 @@
 extends Node3D
+const Cuerpos := preload("res://src/cuerpos.gd")
 ## Un mando o una mano: de dónde sale el rayo, si está apretando y todo lo que se dibuja a su alrededor.
 var i := 0; var lado := "left"; var rig: XROrigin3D; var mando := XRController3D.new(); var agarre := XRController3D.new(); var modelo: MeshInstance3D
 var o := Vector3.ZERO; var d := Vector3.FORWARD; var pos := Vector3.ZERO; var tip := Vector3.ZERO; var on := false; var vivo := false; var es_mano := false; var hold = null; var tgt := {}; var scan = null; var press := false; var rep := 0.0; var nav = null; var drag = null; var tp := false; var mas := false; var poke := {}; var poked := 0.0; var near_ui = null; var kick := 0.0; var gun_tip = null; var limpio := 0; var arma := ""; var antes := Vector3.ZERO
@@ -46,8 +47,8 @@ func leer(cabeza: Transform3D, dt: float) -> void:
 	if mano != es_mano:
 		if press: sube.emit(self)
 		es_mano = mano; _so = Vector3.INF; _pin = false; _hist.clear()
-	modelo.visible = not mano
-	if not mano: o = mando.global_position; d = -mando.global_basis.z.normalized(); pos = (agarre.global_position if agarre.get_has_tracking_data() else o) + d * .06; tip = o; return
+	modelo.visible = false # con mandos también se ven las manos del robot
+	if not mano: J = Cuerpos.mano_de_mando(agarre.global_transform if agarre.get_has_tracking_data() else mando.global_transform, i == 0, mando.get_float("trigger"), mando.get_float("grip")); o = mando.global_position; d = -mando.global_basis.z.normalized(); pos = (agarre.global_position if agarre.get_has_tracking_data() else o) + d * .06; tip = o; return
 	var g := rig.global_transform
 	for j in 26: J[j] = g * ht.get_hand_joint_transform(j).origin
 	tip = J[10]; pos = (J[5] + J[10]) / 2; var ro := J[7].lerp(J[5], .3); var rd: Vector3

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Lugares fuera del local: expediciones armadas al azar por módulos de 3 × 3 m, y el refugio de arriba. Sin gráficos: mundo.gd dibuja "piezas".
 const E := preload("res://src/extra.gd"); const Datos := preload("res://src/datos.gd")
-const M := 3.0; const C := .5; const VEC := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+const Robot := preload("res://src/robot.gd"); const M := 3.0; const C := .5; const VEC := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const TINTE := {"farmacia": [Color(.86, .95, .90), Color(.75, .8, .74), Color(.55, 1.0, .75)], "subte": [Color(.92, .84, .62), Color(.72, .68, .6), Color(1.0, .72, .35)], "deposito": [Color(.62, .68, .5), Color(.7, .7, .64), Color(1.0, .3, .2)], "fabrica": [Color(.72, .74, .72), Color(.62, .6, .56), Color(1.0, .55, .2)], "puerto": [Color(.55, .66, .74), Color(.6, .6, .6), Color(.4, .7, 1.0)], "cenit": [Color(.95, .92, .88), Color(.95, .93, .9), Color(1.0, .3, .45)], "sotano": [Color(.78, .82, .66), Color(.6, .62, .55), Color(1.0, .8, .4)], "pesadilla": [Color(.6, .5, .75), Color(.5, .45, .6), Color(.7, .3, 1.0)], "feria": [Color(1.0, .62, .5), Color(.95, .8, .55), Color(1.0, .75, .4)], "sucursal": [Color(.86, .92, .84), Color(.9, .88, .8), Color(1.0, .85, .6)], "refugio": [Color(.95, .78, .56), Color(.9, .72, .52), Color(1.0, .72, .42)]}
 const MUEB := { # contra la pared: [pieza, profundidad ocupada en celdas además del borde, se puede revisar]
 	"farmacia": [["k_estante", 0, 0], ["k_estante", 0, 1], ["k_botiquin", 0, 1], ["k_mostrador", 1, 1], ["k_camilla", 1, 0], ["k_cajas", 0, 1], ["k_escombro", 1, 0]],
@@ -159,9 +159,10 @@ func _botin() -> Dictionary:
 		var p: Dictionary = uno(ps); return {"p": p.id, "n": clampi(roundi((3200 + N * 420) / float(p.cost)), 1, 24)}
 	if q < .62: return {"o": uno(E.OBJ.keys())}
 	if q < .74: return {"s": uno(E.SEMI.keys()), "n": 2 + int(azar() * 3)}
-	if q < .80: return {"vendas": 1}
-	if q < .82: return {"yodo": 1}
-	if q < .88: return {"nafta": 1}
+	if q < .77: return {"mod": uno(Robot.MODS.keys())} if azar() < .4 else {"vendas": 1}
+	if q < .92: return {"pila": "comun" if azar() < .62 else ("reforzada" if azar() < .75 else "atomica")}
+	if q < .94: return {"yodo": 1}
+	if q < .97: return {"nafta": 1}
 	return {"chat": 5 + int(azar() * 6) + N / 6}
 func _enemigo(kind: String, x: float, z: float) -> Variant:
 	var p := pto(cel(x, z)); var boss := kind == "boss"
@@ -200,19 +201,19 @@ func tick(dt: float) -> void:
 func _enemigo_paso(f: Dictionary, dt: float) -> void:
 	f.t -= dt; f.hurt = maxf(0, f.hurt - dt); f.golpe = maxf(0, f.golpe - dt * 2.5); f.mov = false
 	if s.cae(f, dt) or f.has("_ag"): return
-	var p := Vector2(f.x, f.z); var ob := yo; var al = null
+	var p := Vector2(f.x, f.z); s.pa.yo = yo; var u = s.pa.cerca(f.x, f.z, agach); var quien: int = s.pa.blanco; var ag: bool = s.pa.bl_ag; var ob: Vector2 = u if u != null else yo; var al = null
 	for a in aliados:
 		if a.hp > 0 and p.distance_to(Vector2(a.x, a.z)) + 1 < p.distance_to(ob): ob = Vector2(a.x, a.z); al = a
 	var d := p.distance_to(ob); var bug: bool = f.kind == "bug"; f.rec -= dt
 	if f.has("sombra"): # las de la pesadilla solo miran, y se deshacen de cerca
-		f.ang = lerp_angle(f.ang, atan2(yo.x - f.x, yo.y - f.z), minf(1, dt * 2))
-		if p.distance_to(yo) < 2.3: f.gone = true; s.emit("sombra", f)
+		f.ang = lerp_angle(f.ang, atan2(ob.x - f.x, ob.y - f.z), minf(1, dt * 2))
+		if p.distance_to(ob) < 2.3: f.gone = true; s.emit("sombra", f)
 		return
 	if f.st == "vaga":
 		if f.rec <= 0:
 			f.rec = .4 + azar() * .3
-			var de := Vector2(sin(f.ang), cos(f.ang)).dot((ob - p).normalized()); var alc := (2.0 if de < -.2 else 7.5) * (.5 if agach and al == null else 1.0) # de espaldas o agachado, te ve mucho menos
-			if d < (alc if ve(p, ob) else (.9 if agach else 1.8)) or (ruido > 0 and d < 12) or f.hurt > 0: f.st = "caza"; f.sv = 0.0; f.ult = ob; s.emit("ruge", f); return
+			var de := Vector2(sin(f.ang), cos(f.ang)).dot((ob - p).normalized()); var alc := (2.0 if de < -.2 else 7.5) * (.5 if ag and al == null else 1.0) # de espaldas o agachado, te ve mucho menos
+			if d < (alc if ve(p, ob) else (.9 if ag else 1.8)) or (ruido > 0 and d < 12) or f.hurt > 0: f.st = "caza"; f.sv = 0.0; f.ult = ob; s.emit("ruge", f); return
 			if f.get("dis", 0.0) <= 0 and azar() < .12: var q := p + Vector2(azar() - .5, azar() - .5) * 4; f.to = pto(cel(q.x, q.y)) if libre(q.x, q.y) and ve(p, q) else null
 		if f.get("dis", 0.0) > 0: # va a ver qué fue ese ruido
 			f.dis -= dt
@@ -232,7 +233,7 @@ func _enemigo_paso(f: Dictionary, dt: float) -> void:
 		if f._cp <= 0:
 			f._cp = 2.2 + azar(); f.golpe = 1.0
 			if al: al.hp -= 1.5; s.emit("shot", {"a": Vector3(f.x, 1.35, f.z), "b": Vector3(al.x, 1.1, al.z)})
-			else: s.emit("balazo", {"a": Vector3(f.x, 1.35, f.z), "f": f, "d": 9 if f.kind == "boss" else 6})
+			else: s.emit("balazo", {"a": Vector3(f.x, 1.35, f.z), "d": 9 if f.kind == "boss" else 6, "q": quien})
 		return
 	f.aim = false
 	if d < ataca:
@@ -240,7 +241,7 @@ func _enemigo_paso(f: Dictionary, dt: float) -> void:
 		if f._cp <= 0 and not (f.cut & 6 == 6 and not bug) and f.get("_cree", 0.0) <= t:
 			f._cp = 1.3; f.golpe = 1.0
 			if al: al.hp -= 1.2
-			else: s.pa.golpea({"bug": 4.0, "palido": 9.0, "boss": 15.0}.get(f.kind, 8.0))
+			else: s.pa.golpea({"bug": 4.0, "palido": 9.0, "boss": 15.0}.get(f.kind, 8.0), quien)
 		return
 	if f.rec <= 0 or f.cam.is_empty(): f.rec = .5 + azar() * .2; f.cam = camino(p, f.ult)
 	while f.cam.size() and p.distance_to(pto(f.cam[0])) < .3: f.cam.pop_front()
@@ -294,6 +295,7 @@ func abre(c: Dictionary, dt: float) -> bool: # mantener para revisar
 	c.ab = 1.0; var b: Dictionary = c.bot
 	if c.n == "tel": s.emit("despierta"); return true
 	if b.has("@"): tiene = true
+	elif b.has("pila") or b.has("mod"): pass # va a la mochila del robot: lo hace accion.gd con la novedad
 	elif b.has("p") or b.has("o") or b.has("s"):
 		if mochila.size() >= cap(): c.ab = 0.0; s.emit("llena"); return false
 		mochila.append(b)
@@ -302,6 +304,8 @@ func abre(c: Dictionary, dt: float) -> bool: # mantener para revisar
 	s.gain(4 + s.S.lvl * .4); s.emit("botin", b); return true
 func nombre(b: Dictionary) -> String:
 	if b.has("@"): return E.lugar(b["@"]).obj
+	if b.has("pila"): return Robot.PILAS[b.pila][0]
+	if b.has("mod"): return "Mejora: " + Robot.MODS[b.mod][0]
 	if b.has("p"): return "%d × %s" % [b.n, Datos.BY[b.p].name]
 	if b.has("o"): return E.OBJ[b.o][0]
 	if b.has("s"): return "Semillas de %s" % E.SEMI[b.s].to_lower()
@@ -332,3 +336,16 @@ func volver(bien: bool) -> Dictionary: # reparte lo que se trajo
 	if tiene: X.obj[k] = X.obj.get(k, 0) + 1
 	X.salio = s.S.day; X.exp[k] = X.exp.get(k, 0) + 1; s.stat("exped"); s.gain((60 if bien else 20) + s.S.lvl * 6); s.emit("boxes"); s.checkGoals()
 	return {"bien": bien, "n": mochila.size(), "perdidos": n - mochila.size(), "g": ganado, "obj": tiene, "k": k, "l": mochila}
+
+# ---------- de a varios: el lugar viaja entero al visor de los demás ----------
+func empaca() -> Dictionary:
+	var c := PackedByteArray(); var r := G.region; c.resize(r.size.x * r.size.y)
+	for i in c.size(): c[i] = int(G.is_point_solid(r.position + Vector2i(i % r.size.x, i / r.size.x)))
+	var lis := func(a: Array) -> Array: return a.map(func(e): return s.limpio(e))
+	return {"k": k, "mods": mods, "piezas": piezas, "region": r, "celdas": c, "cofres": lis.call(cofres), "foes": lis.call(foes), "aliados": lis.call(aliados), "luces": luces, "salida": salida, "mochila": mochila, "ganado": ganado, "tiene": tiene, "bot": bot}
+static func desempaca(sim, d: Dictionary):
+	var v = new(sim, "ruta"); v.k = d.k; v.paz = false; v.mods = d.mods; v.piezas = d.piezas; v.G.region = d.region; v.G.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; v.G.update()
+	for i in d.celdas.size():
+		if d.celdas[i]: v.G.set_point_solid(d.region.position + Vector2i(i % d.region.size.x, i / d.region.size.x))
+	for q in ["cofres", "foes", "aliados", "luces", "salida", "mochila", "ganado", "tiene", "bot"]: v.set(q, d[q])
+	return v

@@ -45,7 +45,7 @@ func cargar(paso: Callable) -> void:
 	await paso.call("Armando góndolas oxidadas…"); a = leer("mallas")
 	for k in a[0]:
 		if not (k.begins_with("gente.") or k.begins_with("mueble.") or k.begins_with("vidrio.")): mallas[k] = malla(a[0][k], a[1])
-	for n in ["personas", "muebles", "cosas", "cosas2"]:
+	for n in ["personas", "muebles", "cosas", "cosas2", "robots"]:
 		a = leer(n)
 		for k in a[0]: mallas[k] = malla(a[0][k], a[1])
 	await paso.call("Lijando los relieves…"); a = leer("relieves"); var capas: Array[Image] = []
@@ -366,7 +366,7 @@ func _rotulos(s) -> void:
 	for i in 2:
 		var q: Dictionary = Datos.BY[["marca", "fecha"][i]]; var x := i * 205; s.draw_rect(Rect2(x, 0, 205, 205), Color(q.bg)); s.draw_rect(Rect2(x, 128, 205, 48), Color(q.fg)); s.draw_circle(Vector2(x + 102, 74), 50, Color(q.fg)); s.draw_circle(Vector2(x + 102, 74), 43, Color(q.bg)); var w: PackedStringArray = q.name.split(" ")
 		for j in w.size(): s.title(w[j], x + 102, 74 + (j - (w.size() - 1) / 2.0) * 30, 32, q.fg, "center", 84)
-		s.title(q.brand if q.brand else "SÚPER BARRIO", x + 102, 153, 30, q.bg, "center", 190); s.text("HECHO EN EL PÁRAMO", x + 102, 191, 12, q.fg, "center", 190, 700)
+		s.title(q.brand if q.brand else "SÚPER APOCALIPSIS", x + 102, 153, 30, q.bg, "center", 190); s.text("HECHO EN EL PÁRAMO", x + 102, 191, 12, q.fg, "center", 190, 700)
 func cierra_cosas() -> void:
 	for k in cos_: cos_[k].end(); cos_[k].begin()
 func luz_mano(p: Vector3, d: Vector3, pot: float) -> void: RenderingServer.global_shader_parameter_set("linterna_p", Vector4(p.x, p.y, p.z, pot)); RenderingServer.global_shader_parameter_set("linterna_d", Vector4(d.x, d.y, d.z, 0))

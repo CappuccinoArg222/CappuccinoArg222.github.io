@@ -1,0 +1,15 @@
+﻿SÚPER APOCALIPSIS para PC con visor
+
+1. Descomprimí esta carpeta entera donde quieras.
+2. Conectá el visor a la PC: con SteamVR (Steam Link, Virtual Desktop, un visor de Steam) o con Quest Link.
+3. Abrí "Abrir con SteamVR". SteamVR se prende solo.
+   Si usás Quest Link sin SteamVR, abrí directamente SuperApocalipsis.exe.
+
+La primera vez Windows puede avisar que no conoce el programa: tocá "Más información" y "Ejecutar de todas formas".
+Para jugar con otros, cuando el firewall pregunte, permití las redes privadas.
+
+Para tenerlo en Steam: Biblioteca > Agregar un juego > Agregar un producto que no es de Steam > elegí SuperApocalipsis.exe,
+y en Propiedades marcá "Incluir en la biblioteca de RV".
+
+Jugar con otros: todos en el mismo wifi y con la misma versión, en Quest o en PC.
+Tableta > Jugar con otros > Abrir (uno) y Buscar (los demás).

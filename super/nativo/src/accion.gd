@@ -4,7 +4,7 @@ const Datos := preload("res://src/datos.gd"); const Sim := preload("res://src/si
 const TAPIA := Vector3(-4.93, 0, -1.3) # la puerta tapiada, en la pared del fondo del depósito
 const LIBRES := ["ui", "belt", "box", "fuego", "tablero", "persiana", "cofre", "salida", "npc", "gota", "tapia", "pizarra", "pared", "emp"] # con esto delante el gatillo no dispara
 const COL := {"npc": "#ffd27a", "obj": "#ffd27a", "cofre": "#ffd27a", "salida": "#8dffb8", "tablero": "#a8d84a", "persiana": "#ff9a4a", "gota": "#8fd4f5", "fuego": "#ff7a3a", "cantero": "#8fd46a", "olla": "#ffb35a", "mascota": "#ffc0a0", "repisa": "#ffd27a", "cama": "#c0b0ff", "radio": "#ffd27a", "banco": "#a8d84a", "tapia": "#c9a25a", "emp": "#ff9a8a", "puesto": "#ffd27a", "pato": "#ffe08a", "pared": "#ffd27a", "pizarra": "#ffd27a", "bestia": "#ff5a3a"}
-var g; var sitio = null; var dlg := Panel_.new(); var cambiando := false; var negro := 0.0; var rojo := 0.0; var tiros := 2; var ult = null; var vuelta: Array = []; var tajo := {}; var linterna: MeshInstance3D; var caza := false; var foco := Vector3.FORWARD; var tir := 0.0; var visto := {}; var mn: Manos; var deco: Deco; var feria: Feria; var _lfin := 0; var _lprox := 0; var _pie := 0.0; var _aire := 40.0
+var g; var sitio = null; var dlg := Panel_.new(); var cambiando := false; var negro := 0.0; var rojo := 0.0; var tiros := 2; var ult = null; var vuelta: Array = []; var tajo := {}; var linterna: MeshInstance3D; var caza := false; var foco := Vector3.FORWARD; var tir := 0.0; var visto := {}; var mn: Manos; var deco: Deco; var feria: Feria; var _lfin := 0; var _lprox := 0; var _pie := 0.0; var _aire := 40.0; var _cai := 0
 var pa: get = _pa
 func _pa(): return g.sim.pa
 func _init(main) -> void:
@@ -106,7 +106,9 @@ func libres_() -> Array: # hallazgos que todavía no están en el estante
 func actuar(p, T: Dictionary) -> void:
 	var X: Dictionary = pa.X; var H = p.hold
 	match T.k:
-		"npc": pa.hablar(T.v)
+		"npc":
+			if g.red.hay() and T.v.get("ocup", -1) != -1 and T.v.ocup != g.red.yo and T.v.get("ocuT", 0.0) > pa.s.S.t: g.toast("Está hablando con otro")
+			else: T.v.ocup = g.red.yo; T.v.ocuT = pa.s.S.t + 12; pa.hablar(T.v)
 		"obj": T.v.ofrece = false; T.v.saluda = false; p.hold = {"obj": T.v.o, "v": T.v}; g.snd.suena("take"); g.toast("Acercalo a tus ojos para ver las pistas")
 		"gota": pa.balde(T.q)
 		"tablero":
@@ -142,7 +144,7 @@ func actuar(p, T: Dictionary) -> void:
 		"repisa":
 			while X.refu.size() <= T.i: X.refu.append("")
 			var l := libres_(); var a: String = X.refu[T.i]; X.refu[T.i] = l[0] if a == "" and l.size() else ""; g.snd.suena("put")
-		"cama": X.vida = 100.0; fundido(func(): g.toast("Dormiste un rato. Estás como nuevo")); g.sim.happy(.2)
+		"cama": X.vida = 100.0; g.robot.enchufa(); fundido(func(): g.toast("Dormiste un rato. Estás como nuevo")); g.sim.happy(.2)
 		"radio": g.snd.suena("chime"); pa.vi.radio()
 func soltar_obj(p) -> void:
 	var H = p.hold
@@ -185,7 +187,7 @@ func sostiene(p, T: Dictionary, dt: float) -> void:
 			var o: Dictionary = pa.olla(T.f)
 			if o.t > 0 and not p.hold: o.t = maxf(.01, o.t - dt * 1.6)
 		"cofre":
-			if sitio.abre(T.c, dt): p.vibra(.8, 60)
+			if sitio.abre(T.c, dt * (2.0 if g.robot.tiene("servos") else 1.0)): p.vibra(.8, 60)
 
 # ---------- armas ----------
 func armado(p) -> bool:
@@ -204,6 +206,7 @@ func disparar(p, T: Dictionary) -> void:
 	if a == "" and not (T.k == "foe" and T.f.kind == "bug" and T.t == 0): g.cool = .5; mn.una_vez("saca", "Sacá un arma: acercá la mano a tu cintura\no a tu hombro, y apretá"); return
 	var o: Vector3 = p.gun_tip if p.gun_tip != null else p.pos; var f = T.f if T.k == "foe" else null; var n: int = g.sim.upg("arma"); var filo: float = 1 + .25 * pa.nivel("filo")
 	if f and f.kind == "bug" and T.t == 0: g.cool = .2; _pega(f, 9, "torso", p.d, false); p.vibra(.8, 50); return
+	if a != "machete": g.ruido = .25
 	if sitio and a != "machete": sitio.ruido = .5
 	if not sitio and a != "machete": pa.vi.oye(2.0)
 	if a == "machete":
@@ -266,7 +269,7 @@ func _filo(p, dt: float) -> void: # el machete corta con el movimiento de la man
 
 # ---------- por cuadro ----------
 func cuadro(dt: float) -> void:
-	pa.yo = Vector2(g.cabeza.x, g.cabeza.z); pa.vi.aca = sitio == null
+	pa.yo = Vector2(g.cabeza.x, g.cabeza.z); pa.vi.aca = sitio == null; pa.presente = sitio == null or peligro()
 	if _lfin and (Time.get_ticks_msec() > _lfin or cambiando): _lfin = 0; Engine.time_scale = 1.0
 	if sitio:
 		sitio.yo = pa.yo; sitio.agach = g.cabeza.y - g.rig.position.y + g.altura() < 1.2 if sitio.k != "ruta" else false
@@ -281,11 +284,13 @@ func cuadro(dt: float) -> void:
 			sitio.dobla(p.i, p.pos)
 			if absf(p.palanca().x) > .25 and p.lado == "left": sitio.giro = lerpf(sitio.giro, p.palanca().x * 1.5, 1 - exp(-dt * 5))
 	if pa.vi.bes and not sitio and g.vigA > .3: pa.vi.oye(dt * .5) # caminar también hace ruido
-	rojo = maxf(0, rojo - dt * 1.8); negro = move_toward(negro, 1.0 if cambiando else 0.0, dt * 3.2); var m: ShaderMaterial = g.vineta.material_override; m.set_shader_parameter("todo", negro); m.set_shader_parameter("rojo", maxf(rojo, .45 * (1 - pa.X.vida / 35.0) if pa.X.vida < 35 else 0.0)); g.vineta.visible = g.vineta.visible or negro > 0 or rojo > 0 or pa.X.vida < 35; g.mundo.manija = Vector3.INF
+	rojo = maxf(0, rojo - dt * 1.8); negro = move_toward(negro, 1.0 if cambiando else 0.0, dt * 3.2); var m: ShaderMaterial = g.vineta.material_override; m.set_shader_parameter("todo", negro); m.set_shader_parameter("rojo", maxf(maxf(rojo, .45 * (1 - pa.X.vida / 35.0) if pa.X.vida < 35 else 0.0), (1 - g.robot.resto / 60.0) * (.45 + .15 * sin(g.t * 6)))); g.vineta.visible = g.vineta.visible or negro > 0 or rojo > 0 or pa.X.vida < 35 or g.robot.resto < 60; g.mundo.manija = Vector3.INF
 	if peligro():
-		if not cambiando: sitio.tick(dt)
+		if g.sim.remoto: sitio.t += dt; sitio.ruido = maxf(0, sitio.ruido - dt); sitio.caido = sitio.caido or pa.X.vida <= 0
+		elif not cambiando: sitio.tick(dt)
 		caza = sitio.foes.any(func(f): return f.st == "caza")
-		if sitio.caido and not cambiando: volver(false)
+		if sitio.caido and not cambiando and not g.sim.remoto and g.red.todos_caidos(): volver(false)
+		elif sitio.caido and g.red.hay() and int(g.t) % 6 == 0 and int(g.t) != _cai: _cai = int(g.t); g.toast("Te apagaste.\nUn compañero puede ponerte una pila")
 	else: caza = false
 	_luz(dt); _panel()
 	for p in g.P:
@@ -350,7 +355,10 @@ func puede(k: String) -> String: # por qué no se puede ir, o ""
 	return ""
 func viajar(k: String) -> void:
 	if puede(k) or cambiando or sitio: return
-	g.cerrar_tableta(); g._vaciar_manos(); pa.despues(); g.fin_fantasma() if g.fantasma else null; g.guardar(); fundido(_llega.bind("ruta", k) if E.LUGAR.has(k) and E.LUGAR[k].has("cam") and g.opt.ruta else _llega.bind(k))
+	var solo: bool = k in ["refugio", "feria", "sucursal"] # ahí cada uno va por su cuenta
+	if g.red.activa() and k == "pesadilla": return
+	if g.red.invitado() and not solo: g.cerrar_tableta(); g.red.pide("viajar", k); return
+	g.cerrar_tableta(); g._vaciar_manos(); pa.despues(); g.fin_fantasma() if g.fantasma else null; g.guardar(); fundido(_llega.bind("ruta", k) if E.LUGAR.has(k) and E.LUGAR[k].has("cam") and g.opt.ruta and not g.red.hay() else _llega.bind(k))
 func _llega(k: String, dest := "") -> void:
 	g.avisos.clear() # los carteles de antes ya no vienen al caso
 	if sitio: g.mundo.salir(); g.rig.position.y = vuelta[0].y # se bajó del camión
@@ -373,22 +381,44 @@ func _llega(k: String, dest := "") -> void:
 	elif k == "pesadilla": g.toast("¿Estás dormido?\nSeguí el sonido del teléfono")
 	else: g.toast("%s\nMochila: %d lugares. Agachate y no te oyen" % [L.name, v.cap()]); g.guardar()
 	if k == "cenit": g.boca.dice("patrona", "Bienvenido al Mercado Cenit. Hoy la oferta sos vos.")
+	if not v.paz and g.red.hay():
+		for q in ["sf", "sc", "sa", "sv"]: g.red._cambios(q, false)
+		g.red._reparte(["sitio", v.empaca()])
+func entra_remoto(v) -> void: # el anfitrión sale de expedición: vamos todos
+	fundido(func():
+		g.cerrar_tableta(); g.moch.guardar(); g._vaciar_manos(); pa.despues(); g.fin_fantasma() if g.fantasma else null; g.avisos.clear()
+		if sitio: g.mundo.salir()
+		else: vuelta = [g.rig.position, g.rig.rotation.y]
+		pa.X.vida = maxf(pa.X.vida, 60); sitio = v; g.mundo.entrar(v)
+		for q in ["sf", "sc", "sa", "sv"]: g.red._cambios(q, false)
+		var p := Vector2(v.salida.x, v.salida.z); var c := Viaje.pto(v._centro(Vector2i.ZERO)); _planta(c, (c - p).normalized()); g.snd.suena("step"); g.toast("%s\nVan todos juntos" % E.lugar(v.k).name))
+func vuelve_remoto(bien: bool, resumen: Variant, k: String) -> void:
+	if sitio == null or sitio.k != k: return
+	fundido(func(): sitio.paz = false; _baja_del_viaje(); g.tableta.viaje = resumen; pa.X.vida = maxf(pa.X.vida, 35); g.snd.suena("win" if bien else "close"); g.toast("De vuelta en el súper" if bien else "Se apagaron todos y los trajeron\nPerdieron parte del botín"))
+func levanta() -> void: # lo revivió un compañero
+	if sitio: sitio.caido = false
+	rojo = 0.0; g.snd.suena("level")
 func _planta(p: Vector2, d: Vector2) -> void: # pone al jugador en un lugar mirando hacia d
 	g.girar(atan2(-d.x, -d.y) - atan2(-g.mira.x, -g.mira.z)); g.rig.position += Vector3(p.x - g.cabeza.x, 0, p.y - g.cabeza.z); g.cabeza = g.cam.global_position; g.ultCab = Vector3.INF
-func volver(bien: bool) -> void: fundido(_vuelve.bind(bien))
+func volver(bien: bool) -> void:
+	if g.red.invitado() and peligro(): g.red.pide("volver"); return
+	fundido(_vuelve.bind(bien))
+func _baja_del_viaje() -> void:
+	sitio = null
+	for p in g.P: p.hold = null; p.arma = ""; mn.agarre[p.i] = null
+	pa.despues(); g.mundo.salir(); g.rig.position = vuelta[0]; g.rig.rotation.y = vuelta[1]; g.cabeza = g.cam.global_position; g.sucio = 2; g.precios = true; g.clave = ""; ult = null
+	if g.robot.apagado: g.robot.prende()
 func _vuelve(bien: bool) -> void:
 	if sitio == null: return
-	var v = sitio
-	sitio = null
-	for p in g.P: p.hold = null; p.arma = ""
-	pa.despues(); g.mundo.salir(); g.rig.position = vuelta[0]; g.rig.rotation.y = vuelta[1]; g.cabeza = g.cam.global_position; g.sucio = 2; g.precios = true; g.clave = ""; ult = null
+	var v = sitio; g.moch.guardar(); g._vaciar_manos(); _baja_del_viaje()
 	if v.k == "pesadilla": pa.X.sue += 1; pa.X.sueD = g.sim.S.day; pa.X.vida = 100.0; g.snd.suena("chime"); return
 	if v.paz: return
 	if v.k == "ruta": g.toast("El camión quedó en la banquina\nTe remolcaron hasta el súper"); g.snd.suena("close"); pa.X.vida = maxf(35, pa.X.vida); g.guardar(); return
 	g.tableta.viaje = v.volver(bien)
+	if g.red.hay(): g.red._reparte(["vuelve", bien, g.tableta.viaje, v.k])
 	g.guardar()
 	g.snd.suena("win" if bien else "close")
-	g.toast("De vuelta en casa\nLa mercadería quedó en la vereda" if bien else "Te desmayaste\nEn el páramo brutal se pierde todo" if pa.X.dif == 2 else "Te desmayaste y te trajeron\nPerdiste parte del botín")
+	g.toast("De vuelta en casa\nLa mercadería quedó en la vereda" if bien else "Te apagaste\nEn el páramo brutal se pierde todo" if pa.X.dif == 2 else "Te apagaste y te trajeron\nPerdiste parte del botín")
 	g.tableta.ir("viajes"); g.tableta.page = 1
 	if not g.tabP.on and pa.charla == null: g.alternar_tableta()
 
@@ -399,7 +429,7 @@ func novedad(k: String, d: Variant) -> void:
 		"hit":
 			if d.kind == "bug": s.suena("hurt"); m.chispazo(Vector3(d.x, .15, d.z), 8, Color(.6, .9, .1)); return
 			var q := Gente.punto(d, d.get("_ult", "torso")); s.suena("carne" if m.gore else "hurt")
-			if m.gore: m.sangrar(q, d._de * 1.9 + Vector3(0, .3, 0), 12)
+			if m.gore: m.sangrar(q, d.get("_de", Vector3.ZERO) * 1.9 + Vector3(0, .3, 0), 12)
 			else: m.chispazo(q, 8, Color(1, .7, .3))
 		"corte":
 			if m.gore: s.suena("tajo"); m.mancha(Vector3(d.x, 0, d.z), .5)
@@ -413,12 +443,16 @@ func novedad(k: String, d: Variant) -> void:
 		"escudo": s.suena("beep"); m.chispazo(Gente.punto(d, "anteL"), 10, Color(1, .9, .6), 3)
 		"balazo":
 			var o: Vector3 = d.a
-			var h: Vector3 = g.cabeza + Vector3(0, -.15, 0)
+			var mio: bool = d.get("q", 0) == g.red.yo
+			if not mio and not g.red.otros.has(d.q): return
+			var h: Vector3 = (g.cabeza if mio else g.red.otros[d.q].cab.origin) + Vector3(0, -.15, 0)
 			var da := randf() < .5
 			m.rayo(o, h if da else h + Vector3(randf() - .5, randf() * .5, randf() - .5) * 1.6, Color(1, .6, .2))
 			s.suena("tiro")
 			m.chispazo(o, 8, Color(1, .7, .3), 3)
-			if da: pa.golpea(d.d)
+			if da and mio: pa.golpea(d.d)
+		"pega":
+			if d.q == g.red.yo: pa.golpea(d.d)
 		"molotov": m.bombas.append({"a": d.a, "b": d.b, "t": 0.0}); s.suena("fuego")
 		"fuego":
 			s.suena("fuego")
@@ -505,6 +539,8 @@ func novedad(k: String, d: Variant) -> void:
 		"barrio": s.suena("level"); g.fiesta(); g.toast("El barrio revive\n" + d)
 		"botin":
 			s.suena("take"); g.toast(sitio.nombre(d) if sitio else "")
+			if (d.has("pila") and not g.robot.guarda(g.Robot.nueva(d.pila))) or (d.has("mod") and not g.robot.suma_mod(d.mod)): pa.X.chat += 4; g.toast("No te entra: quedó como chatarra")
+			g.robot.guardar()
 			if sitio and sitio.k == "sotano" and d.has("@") and pa.X.sot < 3: var q: Array = E.SOTANO[int(pa.X.sot)]; pa.vi.pregunta(q[0], "Refugio 9, subsuelo %d" % (pa.X.sot + 1), q[1])
 		"llena": s.suena("error"); g.toast("Mochila llena")
 		"ladra":
@@ -521,6 +557,7 @@ func _voz() -> void: # dice en voz alta lo que muestra el cartel
 		if t.begins_with(l.left(8)): g.boca.dice(q, l); return
 	if q in ["trueque", "bando"] and c.ops.size() > 1: g.boca.dice(q, g.boca.LINEAS[q][0])
 func _desmayo() -> void:
+	if g.robot.apagado: g.robot.prende(); g.toast("Te enchufaron una pila de emergencia")
 	var S: Dictionary = g.sim.S
 	if pa.vi.agu: pa.vi.rinde_aguante(); pa.X.vida = 60.0; return
-	var c := roundi(maxi(0, S.money) * (.15 if pa.X.dif == 2 else .04)); g.sim.pay(c, "asaltos"); pa.X.vida = 60.0; var q: Vector2 = g.sim.near(g.sim.dim().x / 2.0, -g.sim.dim().y + 1.2); _planta(q, Vector2(0, 1)); g.toast("Te desmayaste\nTe sacaron " + Datos.pesoK(c))
+	var c := roundi(maxi(0, S.money) * (.15 if pa.X.dif == 2 else .04)); g.sim.pay(c, "asaltos"); pa.X.vida = 60.0; var q: Vector2 = g.sim.near(g.sim.dim().x / 2.0, -g.sim.dim().y + 1.2); _planta(q, Vector2(0, 1)); g.toast("Te apagaste\nTe sacaron " + Datos.pesoK(c))

@@ -1,4 +1,4 @@
-name: Compilar Súper Barrio nativo
+name: Compilar Súper Apocalipsis (Quest y PC)
 on:
   workflow_dispatch:
   push:
@@ -7,7 +7,7 @@ on:
 permissions: { contents: write }
 concurrency: super-nativo
 jobs:
-  apk:
+  armar:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults: { run: { shell: bash, working-directory: super/nativo } }
@@ -33,17 +33,44 @@ jobs:
         run: |
           godot --headless --import > /dev/null 2>&1 || true # la primera pasada solo registra el complemento
           godot --headless --import 2>&1 | tee importar.log | tail -30 || true; ! grep -A3 "SCRIPT ERROR" importar.log
-          for p in sim juego; do timeout 600 godot --headless --fixed-fps 60 --audio-driver Dummy --path . -s pruebas/$p.gd 2>&1 | tee $p.log | tail -60; grep "SCRIPT ERROR\|FALLA" $p.log || true; ! grep -q "SCRIPT ERROR\|FALLA" $p.log; grep -q "^Todo bien" $p.log; done; rm -f *.log
+          for p in sim juego red; do timeout 600 godot --headless $([ $p = red ] || echo --fixed-fps 60) --audio-driver Dummy --path . -s pruebas/$p.gd 2>&1 | tee $p.log | tail -60; grep "SCRIPT ERROR\|FALLA" $p.log || true; ! grep -q "SCRIPT ERROR\|FALLA" $p.log; grep -q "^Todo bien" $p.log; done; rm -f *.log
       - name: Compilar y firmar
         run: |
           # firma.keystore es pública a propósito, como la clave de prueba de Android: con siempre la misma firma se puede actualizar sin perder la partida.
           export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$PWD/firma.keystore" GODOT_ANDROID_KEYSTORE_RELEASE_USER=superbarrio GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=superbarrio
           sed -i "s|^version/code=.*|version/code=$GITHUB_RUN_NUMBER|" export_presets.cfg
-          APK="$RUNNER_TEMP/super-barrio-nativo.apk"; godot --headless --install-android-build-template --export-release Quest "$APK" 2>&1 | tail -80
+          APK="$RUNNER_TEMP/super-apocalipsis-quest.apk"; godot --headless --install-android-build-template --export-release Quest "$APK" 2>&1 | tail -80
           B="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"; "$B/apksigner" verify --print-certs "$APK"; "$B/aapt2" dump badging "$APK" | head -12; "$B/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -i "vr\|hand\|oculus\|immersive" | head -30; unzip -l "$APK" | grep -i "\.so\|datos/datos\|main.tscn\|sim.gd"; ls -la "$APK"
           unzip -l "$APK" | grep -q "assets/datos/mallas.dat"; unzip -l "$APK" | grep -q "arm64-v8a/libgodotopenxrvendors"
-      - name: Publicar descarga
+      - name: Compilar para PC
         run: |
-          # va a la misma versión fija que la otra app; --latest=false para no tocar el enlace de Mano de Dios
-          gh release view super-barrio > /dev/null 2>&1 || gh release create super-barrio --latest=false --title "Súper Barrio VR" --notes "APK para Meta Quest."
-          gh release upload super-barrio "$RUNNER_TEMP/super-barrio-nativo.apk" --clobber
+          P="$RUNNER_TEMP/SuperApocalipsis"; mkdir -p "$P"; godot --headless --export-release PC "$P/SuperApocalipsis.exe" 2>&1 | tail -30
+          cp pc/* "$P/"; ls -la "$P"; test -s "$P/SuperApocalipsis.exe"; cd "$RUNNER_TEMP"; zip -qr super-apocalipsis-pc.zip SuperApocalipsis; ls -la *.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: descargas, path: "${{ runner.temp }}/super-apocalipsis-*", compression-level: 0, retention-days: 3 }
+  windows: # en un Windows de verdad: que abra y que dos copias se encuentren por la red
+    needs: armar
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: descargas }
+      - shell: pwsh
+        run: |
+          Expand-Archive super-apocalipsis-pc.zip .; cd SuperApocalipsis
+          New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\openvr", "C:\falso\SteamVR" > $null; '{"runtime":["C:\\falso\\SteamVR"]}' | Set-Content "$env:LOCALAPPDATA\openvr\openvrpaths.vrpath"; '{}' | Set-Content "C:\falso\SteamVR\steamxr_win64.json"
+          $v = cmd /c '"Abrir con SteamVR.bat" --ver'; "bat: $v"; if ($v -ne 'C:\falso\SteamVR\steamxr_win64.json') { throw 'el lanzador no encontró SteamVR' }
+          $p = foreach ($r in 'anfitrion', 'invitado') { Start-Process ./SuperApocalipsis.exe -ArgumentList '--headless', '--audio-driver', 'Dummy', '--log-file', "$r.log", '--', "--prueba=$r" -PassThru; Start-Sleep 6 }
+          foreach ($q in $p) { if (-not $q.WaitForExit(120000)) { $q.Kill(); 'tardó demasiado' } }
+          Get-Content anfitrion.log, invitado.log -ErrorAction SilentlyContinue | Select-Object -Last 60; foreach ($q in $p) { "salida $($q.ExitCode)"; if ($q.ExitCode -ne 0) { throw 'no anduvo en Windows' } }
+  publicar:
+    needs: [armar, windows]
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: descargas }
+      - run: |
+          # --latest=false para no tocar el enlace de Mano de Dios
+          gh release view super-apocalipsis > /dev/null 2>&1 || gh release create super-apocalipsis --latest=false --title "Súper Apocalipsis VR" --notes "Quest 2, 3 y 3S: super-apocalipsis-quest.apk, con SideQuest y el modo desarrollador. PC con visor: super-apocalipsis-pc.zip, descomprimir y abrir con SteamVR. Las dos juegan juntas en el mismo wifi, siempre con la misma versión."
+          gh release upload super-apocalipsis super-apocalipsis-quest.apk super-apocalipsis-pc.zip --clobber

@@ -5,7 +5,7 @@ const NO_SE_COME := ["limpieza", "perfumeria", "bazar", "mascotas"]
 var g; var acc; var vel := [Vector3.ZERO, Vector3.ZERO]; var cuerpo := Vector3.FORWARD; var proy := []; var agarre := [null, null]; var volando := []; var saludos := []; var boca_t := 0.0
 var _ant := [Vector3.INF, Vector3.INF]; var _h := [null, null]; var _desde := [0.0, 0.0]; var _ya := [false, false]; var _arr := [0.0, 0.0]; var _dos := 0.0; var _cree := 0.0; var _ola := [[0.0, 0, 0.0], [0.0, 0, 0.0]]; var _zona := ["", ""]; var _pu := 0.0; var _paz := 0.0; var _voz := 0.0; var dicho := {}
 func _init(main, a) -> void: g = main; acc = a
-func fuerza() -> float: return 1.6 if acc.pa.X.mut.has("brazo") else 1.0
+func fuerza() -> float: return (1.6 if acc.pa.X.mut.has("brazo") else 1.0) * (1.3 if g.robot.tiene("servos") else 1.0)
 func rap(p) -> float: return vel[p.i].length()
 func una_vez(k: String, t: String) -> void:
 	if not dicho.has(k): dicho[k] = 1; g.toast(t)
@@ -68,7 +68,7 @@ func soltar(p) -> bool: # el botón de soltar, o guardar lo que se tiene
 
 # ---------- agarrar y revolear a alguien ----------
 func _agarra(p, f: Dictionary) -> bool:
-	f._ag = p.i; f.aim = false; f.work = false; agarre[p.i] = {"f": f, "t": 0.0}; g.snd.suena("golpe"); p.vibra(1, 80); una_vez("ag", "¡Lo tenés! Revolealo contra algo o contra otro"); g.boca.grita("raider", "¡Soltame!", 1) if f.kind == "raider" else null; return true
+	f._ag = str(g.red.yo); f.aim = false; f.work = false; agarre[p.i] = {"f": f, "t": 0.0}; g.snd.suena("golpe"); p.vibra(1, 80); una_vez("ag", "¡Lo tenés! Revolealo contra algo o contra otro"); g.boca.grita("raider", "¡Soltame!", 1) if f.kind == "raider" else null; return true
 func _suelta_enemigo(p) -> void:
 	var f: Dictionary = agarre[p.i].f; agarre[p.i] = null; f.erase("_ag"); f.hurt = .8; var v: Vector3 = vel[p.i] * fuerza(); v.y = 0
 	if v.length() > 1.2: volando.append([f, v.limit_length(6), .5]); g.snd.suena("tajo"); g.sim.stat("revoleos")

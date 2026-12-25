@@ -9,7 +9,7 @@ const DOOR := [3.0, 5.0]; const GATE := [-3.5, -2.0]; const DEPX := -5.0; const 
 const DIRS := [[1, 0, 5], [-1, 0, 5], [0, 1, 5], [0, -1, 5], [1, 1, 7], [1, -1, 7], [-1, 1, 7], [-1, -1, 7]]
 const VA := {"seco": "góndola", "frio": "heladera", "congelado": "freezer", "fresco": "exhibidor de frescos"}
 var S: Dictionary; var ev := []; var cust := []; var foes := []; var raid = null; var spawnT := 2.0
-var R := PackedByteArray(); var B := PackedByteArray(); var NB := PackedInt32Array(); var F := {}; var nuevos := 0; var obra := 0; var amb := 0; var RE := PackedByteArray(); var _rng := RandomNumberGenerator.new(); var pa: Paramo; var gore := true
+var R := PackedByteArray(); var B := PackedByteArray(); var NB := PackedInt32Array(); var F := {}; var nuevos := 0; var obra := 0; var amb := 0; var RE := PackedByteArray(); var _rng := RandomNumberGenerator.new(); var pa: Paramo; var gore := true; var remoto := false; var idb := 0; var otros := [] # copia de la partida de otro; otros: compañeros en el mismo lugar {id, p, ag}
 
 func _init(save = null, seed_ := -1) -> void:
 	if seed_ >= 0: _rng.seed = seed_
@@ -189,7 +189,8 @@ func stand(f: Dictionary, k: int) -> Variant: # punto libre frente a un espacio
 	f._stand[k] = r; return r
 
 # ---------- muebles ----------
-func nid() -> int: S.id += 1; return S.id - 1
+func nid() -> int:
+	S.id += 1; return idb + S.id - 1 # en una copia los números arrancan lejos, para no chocar con los del anfitrión
 func add(k: String, x: float, z: float, r: int) -> Dictionary:
 	var f := {"id": nid(), "k": k, "x": x, "z": z, "r": r, "_stand": {}}
 	if Datos.FURN[k].has("slots"): f.slots = Datos.FURN[k].slots.map(func(_s): return {"p": "", "n": 0})
@@ -631,7 +632,8 @@ func _jefe(f: Dictionary, dt: float) -> bool: # lo propio de cada jefe; true si 
 			if f.st != "run" and foes.filter(func(g): return g.kind == "bug" and g.st != "down").size() < 8: var g := addFoe("bug"); g.x = f.x + rnd() - .5; g.z = f.z - .3; g.hp = 1; emit("cria", g)
 		"patrona":
 			f._e = 2.4
-			if pa.yo != null and Vector2(pa.yo.x - f.x, pa.yo.y - f.z).length() < 9 and not f.cut & 68: emit("balazo", {"a": Vector3(f.x, 1.5, f.z), "f": f, "d": 7})
+			var yo = pa.cerca(f.x, f.z)
+			if yo != null and Vector2(yo.x - f.x, yo.y - f.z).length() < 9 and not f.cut & 68: emit("balazo", {"a": Vector3(f.x, 1.5, f.z), "d": 7, "q": pa.blanco})
 		_: f._e = 2.0
 	return false
 func cae(f: Dictionary, dt: float) -> bool: # el cuerpo queda un rato y se hunde
@@ -640,11 +642,13 @@ func cae(f: Dictionary, dt: float) -> bool: # el cuerpo queda un rato y se hunde
 	if f.t < 1.4: f.hunde = f.get("hunde", 0.0) + dt * .28
 	return true
 func _pega(f: Dictionary, dt: float) -> bool: # si el jugador está a mano, le pega
-	if pa.yo == null or f.st == "run" or f.kind == "bug" or not pa.vi.aca: return false
+	if f.st == "run" or f.kind == "bug": return false
+	var yo = pa.cerca(f.x, f.z); var q: int = pa.blanco
+	if yo == null: return false
 	f.golpe = maxf(0, f.get("golpe", 0.0) - dt * 2.5); f._cp = f.get("_cp", 0.0) - dt
-	if Vector2(pa.yo.x - f.x, pa.yo.y - f.z).length() > (1.5 if f.kind == "boss" else 1.15): return false
-	f.mov = false; f.ang = atan2(pa.yo.x - f.x, pa.yo.y - f.z)
-	if f._cp <= 0: f._cp = 1.5; f.golpe = 1.0; pa.golpea(16.0 if f.kind == "boss" else 8.0)
+	if Vector2(yo.x - f.x, yo.y - f.z).length() > (1.5 if f.kind == "boss" else 1.15): return false
+	f.mov = false; f.ang = atan2(yo.x - f.x, yo.y - f.z)
+	if f._cp <= 0: f._cp = 1.5; f.golpe = 1.0; pa.golpea(16.0 if f.kind == "boss" else 8.0, q)
 	return true
 func stepFoe(f: Dictionary, dt: float) -> void:
 	f.t -= dt; f.hurt = maxf(0, f.hurt - dt); var q := dim()

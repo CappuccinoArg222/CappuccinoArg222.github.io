@@ -7,7 +7,7 @@ const H := preload("res://src/historia.gd"); const Vida := preload("res://src/vi
 const BASE := {"chat": 10, "fac": {"faro": 0, "cara": 0, "oxi": 0}, "pedF": null, "np": {}, "flags": {}, "fin": "", "mios": [], "semi": {"tomate": 0, "papa": 0, "zanahoria": 0, "lechuga": 0, "morron": 0, "cebolla": 0}, "masc": null, "armas": ["rayos"], "arma": "rayos", "tal": {}, "nafta": 1, "vendas": 1, "vida": 100.0, "barr": [0.0, 0.0], "minas": [], "barrio": 0, "riv": {"f": 40.0, "prox": 9, "guerra": 0, "tienta": null}, "refu": [], "trof": [], "obj": {}, "exp": {}, "salio": 0, "jefe": 0, "gote": [], "vis": 0,
 	"dif": 1, "plus": 0, "rad": 0.0, "mut": [], "yodo": 0, "marca": null, "gus": null, "aviso": null, "airD": 0, "tema": "radio", "pres": [], "insp": 0, "suc": null, "sot": 0, "tapia": 3, "agu": 0, "tick": 0, "prem": [], "cuad": [], "pint": null, "sue": 0, "sueD": 0, "salF": false, "acom": null, "rec": {}}
 const TABLERO := Vector3(1.75, 1.35, -.14); const ESPERA := [Vector2(2.1, -1.3), Vector2(5.9, -1.4), Vector2(2.4, -2.3)]
-var s; var X: Dictionary; var amigos := []; var mascota = null; var fuegos := []; var apagon := 0.0; var golpes = null; var cerrado := false; var pico := 0.0; var _bien := 0.0; var charla = null; var yo = null; var agenda := []; var nocheT := -1.0; var _t := 0.0; var _g := 0.0; var vi: Vida
+var s; var X: Dictionary; var amigos := []; var mascota = null; var fuegos := []; var apagon := 0.0; var golpes = null; var cerrado := false; var pico := 0.0; var _bien := 0.0; var charla = null; var yo = null; var presente := true; var blanco := 0; var bl_ag := false; var escudo := 1.0; var agenda := []; var nocheT := -1.0; var _t := 0.0; var _g := 0.0; var vi: Vida
 
 func _init(sim) -> void:
 	s = sim
@@ -107,7 +107,8 @@ func _paso_amigo(a: Dictionary, dt: float) -> void:
 		if s.go(a, p.x, p.y, 1.25, dt, .15): a.st = "espera"; a.t = 0; s.emit("espera", a)
 	elif a.st == "ronda": vi.ronda(a, dt)
 	elif a.st == "espera":
-		if yo != null and Vector2(yo.x - a.x, yo.y - a.z).length() < 5: a.ang = atan2(yo.x - a.x, yo.y - a.z)
+		var u = cerca(a.x, a.z)
+		if u != null and Vector2(u.x - a.x, u.y - a.z).length() < 5: a.ang = atan2(u.x - a.x, u.y - a.z)
 		a.saluda = a.t < 4 and charla == null
 		if a.t > 160 and (charla == null or charla.v != a): a.st = "out"; a.say = ""
 	elif s.go(a, -7.4 if a.seed % 2 else 21.5, 2.2, 1.25, dt, .5): a.gone = true
@@ -402,7 +403,9 @@ func _cerco(dt: float) -> void:
 	if _t < 5.5 - nivel("cerco"): return
 	for f in s.foes:
 		if f.kind != "bug" and f.st == "come" and f.z > .6 and absf(f.x - 4) < 4: _t = 0; s.emit("chispa", f); s.hit(f, 1 + nivel("cerco") * .7); return
-func prende(x: float, z: float) -> void: fuegos.append({"id": s.nid(), "x": x, "z": z, "s": 1.0, "k": "fuego"}); s.emit("fuego")
+func prende(x: float, z: float) -> void:
+	if s.remoto: return # el fuego lo prende el anfitrión
+	fuegos.append({"id": s.nid(), "x": x, "z": z, "s": 1.0, "k": "fuego"}); s.emit("fuego")
 func _fuegos(dt: float) -> void:
 	for q in fuegos: q.s = minf(1.4, q.s + dt * .03)
 	if fuegos.size(): s.happy(-dt * .05 * fuegos.size())
@@ -413,9 +416,15 @@ func _fuegos(dt: float) -> void:
 func apaga(q: Dictionary, a: float) -> void:
 	q.s -= a
 	if q.s <= 0: s.sacar(fuegos, q); s.gain(6); s.stat("fuegos")
-func golpea(n: float) -> void: # le pegan al jugador
+func cerca(x: float, z: float, agach := false) -> Variant: # el jugador más próximo; blanco dice cuál: 0 soy yo
+	var b = yo if presente and X.vida > 0 else null; blanco = 0; bl_ag = agach
+	for o in s.otros:
+		if b == null or Vector2(o.p.x - x, o.p.y - z).length() < Vector2(b.x - x, b.y - z).length(): b = o.p; blanco = o.id; bl_ag = o.ag
+	return b
+func golpea(n: float, quien := 0) -> void: # le pegan a un jugador
+	if quien: s.emit("pega", {"q": quien, "d": n}); return
 	if yo == null or X.vida <= 0: return
-	n *= vi.k_dano(); X.vida = maxf(0, X.vida - n); s.emit("dolor", n)
+	n *= vi.k_dano() * escudo; X.vida = maxf(0, X.vida - n); s.emit("dolor", n)
 	if X.vida <= 0: s.emit("cae")
 func venda() -> bool:
 	if X.vendas < 1 or X.vida >= 100: return false

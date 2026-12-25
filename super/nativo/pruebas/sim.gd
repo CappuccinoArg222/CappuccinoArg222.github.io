@@ -14,7 +14,7 @@ func _initialize() -> void:
 	for p in Datos.PROD:
 		for f in Datos.FURN.values():
 			if f.get("keep") == p.keep: ok(Datos.layout(p, f.slots[0])[3] >= 2, p.id); break
-	reglas(); asalto(false); asalto(true); cortes(); patrona(); paramo(); trueque(); casa(); noches(); viajes(); viejas(); vida()
+	reglas(); asalto(false); asalto(true); cortes(); patrona(); paramo(); trueque(); casa(); noches(); viajes(); robots(); viejas(); vida()
 	var larga := OS.get_cmdline_user_args().has("campana"); campana(7, 260 if larga else 12, larga)
 	print("Todo bien" if not mal else "%d fallas" % mal); quit(1 if mal else 0)
 
@@ -229,6 +229,19 @@ func vida() -> void: # la segunda tanda de reglas
 	ok(f.st == "vaga", "si te escondés te pierde de vista"); s.S.staff[0].her = 0; v.yo = Vector2(1.6, 1.6); v.suma(s.S.staff[0]); f.hp = 2.0; f.st = "caza"; f.x = 1.6; f.z = .8
 	for i in 200: v.tick(.05)
 	ok(f.st == "down" or v.aliados[0].hp < 13, "el compañero pelea"); X.dif = 2; var antes: float = X.vida; p.yo = Vector2(4, -4); X.vida = 100.0; X.mut = []; p.golpea(10); ok(absf(X.vida - 83) < .1, "el páramo brutal pega más fuerte"); v = Viaje.new(s, "farmacia"); v.mochila = [{"o": "reloj"}]; ok(v.volver(false).n == 0, "y al caer se pierde todo"); ok(vi.hereda().plus == 1, "partida nueva plus"); bytes_to_var(var_to_bytes(s.guardar()))
+func robots() -> void: # pilas, minuto de gracia, mejoras y rescate
+	var Robot := preload("res://src/robot.gd"); var r = Robot.new(); ok(r.puesta != null and r.pilas[0] != null, "el robot arranca con una pila puesta y repuestos")
+	var n := 0.0
+	while r.puesta.c > 0 and n < 2000: r.tick(.5); n += .5
+	ok(absf(n - 480) < 2, "la pila común dura 8 minutos: %d s" % n); var ev := []; n = 0.0
+	while not r.apagado and n < 200: ev += r.tick(.5); n += .5
+	ok(absf(n - 60) < 1.1 and "apagado" in ev and 10 in ev, "sin pila aguanta un minuto: %.1f s" % n); ok(r.recibe(Robot.nueva("atomica")) and not r.apagado and r.puesta.t == "atomica", "un compañero lo revive con una pila")
+	r = Robot.new(); r.puesta = null; r.tick(30); ok(r.resto < 31 and not r.apagado, "sin pila corre el minuto"); r.puesta = Robot.nueva("comun", .5); ok("vuelve" in r.tick(.1) and r.resto == 60, "al poner otra vuelve a tener el minuto entero")
+	r.mods = ["tanque", null, null]; r.puesta = Robot.nueva("comun"); r.tick(100); ok(absf(r.puesta.c - (1 - 100 / 672.0)) < .001, "el ahorrador estira la pila"); r.carga = Robot.nueva("comun", 0.0); r.tick(120); ok(absf(r.carga.c - .5) < .01, "el cargador la llena en 4 minutos")
+	r.pilas = [null, null, null, null, null, null]; for _i in 6: ok(r.guarda(Robot.nueva("comun")), "entra en la mochila")
+	ok(not r.guarda(Robot.nueva("comun")), "con seis repuestos no entra otra"); ok(r.suma_mod("solar") and not r.suma_mod("solar"), "las mejoras no se repiten"); var d: Dictionary = r.datos().duplicate(true); d.pilas = "x"; d.look = {"cuerpo": 77, "luz": "a"}; d.mods = [4, "nada", "solar"]; var q = Robot.new(d); ok(q.look.cuerpo == 2 and q.pilas[0] == null and q.mods == [null, null, "solar"], "un archivo raro no rompe al robot")
+	# de a varios: el enemigo elige al más cercano y el golpe es de él
+	var s := Sim.new(null, 5); s.pa.yo = Vector2(4, -7); s.otros = [{"id": 9, "p": Vector2(4, -2), "ag": false}]; ok(s.pa.cerca(4, 1) == Vector2(4, -2) and s.pa.blanco == 9, "el más cercano es el compañero"); var v0: float = s.pa.X.vida; s.ev = []; s.pa.golpea(10, 9); ok(s.pa.X.vida == v0 and s.ev[0][0] == "pega", "el golpe le toca a él"); ok(s.pa.cerca(4, -8) == Vector2(4, -7) and s.pa.blanco == 0, "y si estoy más cerca, a mí")
 func viejas() -> void: # una partida guardada por la versión anterior sigue abriendo
 	var s := Sim.new(null, 3)
 	var g: Dictionary = s.guardar()

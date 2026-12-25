@@ -23,7 +23,7 @@ const NENE := [
 	["Se escucha un golpeteo en la frecuencia vieja. Tres cortos, tres largos. Alguien pide ayuda desde el subte.", [["Avisale a la Caravana", "Los encontraron. Eran cuatro y un gato. Te mandan saludos y chatarra.", {"chat": 15, "fac": {"cara": 3}}], ["Avisale a los Faroleros", "Bajaron con reflectores y los sacaron a todos. El gato, también.", {"fac": {"faro": 3}, "xp": 40}]]],
 	["Hoy es mi cumpleaños. No digas la edad al aire. ¿Me dedicás un tema?", [["El tango que más te guste", "Ese lo bailé con mi marido la noche antes. Gracias, m'hijo.", {"rep": 2}], ["Una marcha, para despertar a todos", "¡Me saltaron los dientes de la risa!", {"xp": 40}]]]]
 const RADIO_MENU := "Estás al aire. La cuadra entera te escucha. ¿Qué hacemos?"
-const LOCUTOR := "Vecinas, vecinos: en Súper Barrio hoy hay ofertas que no se van a repetir. Vengan antes de que se largue la tormenta."
+const LOCUTOR := "Vecinas, vecinos: en Súper Apocalipsis hoy hay ofertas que no se van a repetir. Vengan antes de que se largue la tormenta."
 const SENTIDO := ["No hay nada como lo casero", "¿Y esto quién lo hizo?"]
 var pa; var s; var X: Dictionary; var agu = null; var bes = null; var aca := true; var _r := 0.0; var _lab := 0.0
 
@@ -317,6 +317,8 @@ func _bestia(dt: float) -> void:
 						if u.n > 0 and azar() < .06: u.n -= 1
 				s.emit("items")
 				if pa.yo != null and aca and pa.yo.y > -3.5: pa.golpea(14)
+				for o in s.otros:
+					if o.p.y > -3.5: pa.golpea(14, o.id)
 			if b.t > 34: b.st = "pasa"; b.enojo = -99.0; b.x = maxf(b.x, 4.0)
 		"cae":
 			if b.t > 9: bes = null

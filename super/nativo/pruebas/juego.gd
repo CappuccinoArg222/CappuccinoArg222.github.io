@@ -9,7 +9,7 @@ func ok(v: bool, t: String) -> void:
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("fotos="): fotos = a.substr(6)
-	for f in ["partida.dat", "opciones.dat"]: DirAccess.remove_absolute("user://" + f)
+	for f in ["partida.dat", "opciones.dat", "robot.dat"]: DirAccess.remove_absolute("user://" + f)
 	g = load("res://src/main.gd").new(); g.probando = true; root.add_child(g); g.cam.position = Vector3(0, 1.65, 0); jugar()
 func cuadros(n: int) -> void:
 	for i in n: await process_frame
@@ -55,9 +55,18 @@ func jugar() -> void:
 	for k in 4:
 		while g.sim.put(f, k, ["fideos", "arroz", "yerba", "aceite"][k] if f.slots[k].p == "" else f.slots[k].p): pass
 	mandos[1].set_input("ax_button", true); await cuadros(2); mandos[1].set_input("ax_button", false); await cuadros(4); ok(g.tabP.on, "A abre la tableta"); await foto("d_tableta")
-	for t in ["compras", "precios", "licencias", "muebles", "local", "personal", "mejoras", "banco", "objetivos", "online", "paramo", "taller", "barrio", "viajes", "marca", "decorar", "extras", "ajustes"]:
+	for t in ["compras", "precios", "licencias", "muebles", "local", "personal", "mejoras", "banco", "objetivos", "online", "paramo", "taller", "barrio", "viajes", "marca", "decorar", "extras", "robot", "amigos", "ajustes"]:
 		await tocar_boton(g.tabP, "t" + t); ok(g.tableta.tab == t, "pestaña " + t); await foto("t_" + t)
 		if t == "compras": await tocar_boton(g.tabP, "parroz"); await tocar_boton(g.tabP, "buy"); ok(S.truck.size() == 1, "pide mercadería")
+	# mochila: por encima del hombro, al frente, cambiar la pila y guardarla
+	g.cerrar_tableta(); await mirar(Vector3(4, 0, -3), Vector3(4, 1.6, -9)); await seg(1.5); var R = g.robot; R.puesta.c = .05; R.pilas[0].c = 1.0; var detras: Vector3 = g.cabeza + Vector3(.15, -.05, .2); await apuntar(1, detras + Vector3(0, 0, -1), detras); ok(g.moch.atras(g.P[1]), "la mano está sobre el hombro"); mandos[1].set_input("grip_click", true); await cuadros(3); ok(g.moch.estado == "mano" and not g.moch.abierta(), "agarra la mochila cerrada")
+	var frente: Vector3 = g.cabeza + Vector3(0, -.18, -.45); await apuntar(1, frente + Vector3(0, 0, -1), frente); await cuadros(3); ok(g.moch.abierta(), "al frente se abre"); mandos[1].set_input("grip_click", false); await cuadros(3); ok(g.moch.estado == "aire", "queda flotando"); await foto("m_mochila")
+	for paso in [[0, "puesta"], [2, "vieja"], [0, "nueva"]]: # saca la gastada a un lugar vacío y pone la buena
+		var de: int = {"puesta": 0, "vieja": 2, "nueva": 2}[paso[1]]; var a: int = {"puesta": 5, "vieja": 0, "nueva": 2}[paso[1]]
+		if paso[1] == "nueva": break
+		var q: Vector3 = g.moch.mundoT() * g.moch.BAH[de][2]; await apuntar(1, q + Vector3(0, 0, -1), q + Vector3(0, 0, .06)); await cuadros(2); mandos[1].set_input("trigger_click", true); await cuadros(3); ok(g.P[1].hold != null and g.P[1].hold.has("moch"), "saca una pila"); q = g.moch.mundoT() * g.moch.BAH[a][2]; await apuntar(1, q + Vector3(0, 0, -1), q + Vector3(0, 0, .06)); mandos[1].set_input("trigger_click", false); await cuadros(3); ok(g.P[1].hold == null, "y la deja")
+	ok(R.puesta != null and R.puesta.c > .9 and R.pilas[3] != null and R.pilas[3].c < .06, "cambió la pila gastada por la llena"); detras = g.cabeza + Vector3(.15, -.05, .2); var aza: Vector3 = g.moch.mundoT() * Vector3(.3, .3, 0); await apuntar(1, aza + Vector3(0, 0, -1), aza); mandos[1].set_input("grip_click", true); await cuadros(3); await apuntar(1, detras + Vector3(0, 0, -1), detras); mandos[1].set_input("grip_click", false); await cuadros(3); ok(g.moch.estado == "", "la guarda en la espalda")
+	await mirar(Vector3(1, 0, -5.6), Vector3(1, 1, -8)); await seg(1); g.alternar_tableta(); await cuadros(4)
 	await tocar_boton(g.tabP, "tmuebles"); await tocar_boton(g.tabP, "fgondola"); ok(g.fantasma != null, "elige dónde va la góndola nueva"); await mirar(Vector3(4, 0, -2.6), Vector3(5.3, 0, -5)); await apuntar(1, Vector3(5.2, 0, -5.2)); await cuadros(3); await foto("e_fantasma"); var n: int = S.furn.size(); await gatillo(1); ok(S.furn.size() == n + 1, "ubica el mueble: " + (g.fantasma.err if g.fantasma else "sí"))
 	await mirar(Vector3(4.6, 0, -2), Vector3(5.6, 1.6, 0)); await apuntar(1, Vector3(5.62, 1.62, -.13)); ok(g.P[1].tgt.k == "sign", "apunta al cartel"); await gatillo(1); ok(S.phase == "open", "abre el súper")
 	# palanca: caminar y girar

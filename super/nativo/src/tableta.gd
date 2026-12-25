@@ -1,16 +1,16 @@
 extends "res://src/pantalla.gd"
-## Tableta de gestión: 19 pestañas. Port de super/src/ui.js.
+## Tableta de gestión: 21 pestañas. Port de super/src/ui.js.
 const Sim := preload("res://src/sim.gd")
-const E := preload("res://src/extra.gd"); const H := preload("res://src/historia.gd")
-const TABS := [["inicio", "Inicio"], ["compras", "Compras"], ["precios", "Precios"], ["licencias", "Licencias"], ["muebles", "Muebles"], ["local", "Local"], ["personal", "Personal"], ["mejoras", "Mejoras"], ["banco", "Banco"], ["objetivos", "Objetivos"], ["online", "Online"], ["paramo", "Páramo"], ["taller", "Taller"], ["barrio", "Barrio"], ["viajes", "Viajes"], ["marca", "Marca propia"], ["decorar", "Decorar"], ["extras", "Desafíos"], ["ajustes", "Ajustes"]]
+const Robot := preload("res://src/robot.gd"); const E := preload("res://src/extra.gd"); const H := preload("res://src/historia.gd")
+const TABS := [["inicio", "Inicio"], ["compras", "Compras"], ["precios", "Precios"], ["licencias", "Licencias"], ["muebles", "Muebles"], ["local", "Local"], ["personal", "Personal"], ["mejoras", "Mejoras"], ["banco", "Banco"], ["objetivos", "Objetivos"], ["online", "Online"], ["paramo", "Páramo"], ["taller", "Taller"], ["barrio", "Barrio"], ["viajes", "Viajes"], ["marca", "Marca propia"], ["decorar", "Decorar"], ["extras", "Desafíos"], ["robot", "Mi robot"], ["amigos", "Jugar con otros"], ["ajustes", "Ajustes"]]
 var tab := "inicio"; var page := 0; var cart := {}; var cat := ""; var sum = null; var sure: Variant = null; var viaje = null; var sim: Sim; var S: Dictionary
 func pk(c: float) -> String: return Datos.pesoK(roundi(c))
 func ps(c: int) -> String: return Datos.peso(c)
 func ir(t: String) -> void: tab = t; page = 0; sucia = true
 func pinta() -> void:
-	sim = app.sim; S = sim.S; fondo(C.bg); draw_rect(Rect2(0, 0, 220, 800), col(C.side)); title("SÚPER BARRIO", 110, 38, 27, C.gold, "center", 200)
+	sim = app.sim; S = sim.S; fondo(C.bg); draw_rect(Rect2(0, 0, 220, 800), col(C.side)); title("SÚPER APOCALIPSIS", 110, 38, 24, C.gold, "center", 200)
 	for i in TABS.size():
-		var k: String = TABS[i][0]; var y := 62 + i * 38.6; var on := tab == k; btn("t" + k, "", 10, y, 200, 35, ir.bind(k), {"bg": C.bg if on else C.side2, "r": 10}); text(TABS[i][1], 28, y + 18, 19, C.gold if on else C.ink, "left", 160, 700)
+		var k: String = TABS[i][0]; var y := 60 + i * 34.9; var on := tab == k; btn("t" + k, "", 10, y, 200, 32, ir.bind(k), {"bg": C.bg if on else C.side2, "r": 10}); text(TABS[i][1], 28, y + 16, 19, C.gold if on else C.ink, "left", 160, 700)
 		var d: int = S.orders.size() if k == "online" else (Datos.LIC.filter(func(l): return not S.lic.has(l.id) and l.lvl <= S.lvl and l.cost <= S.money).size() if k == "licencias" else _aviso(k))
 		if d: rect(168, y + 5, 32, 25, C.red, 12); text(d, 184, y + 18, 17, "#ffffff", "center", 28, 700)
 	rect(236, 14, 1028, 62, C.card); title(pk(S.money), 256, 46, 36, C.red if S.money < 0 else C.green); text("Día %d" % S.day, 520, 46, 24, C.ink, "left", 120, 700); text(reloj(S.t), 640, 46, 24, C.soft); text("Nivel %d" % S.lvl, 750, 46, 24, C.ink, "left", 120, 700); rect(868, 36, 200, 20, C.line, 10); rect(868, 36, maxf(20, 200 * S.xp / Datos.need(S.lvl)), 20, C.gold, 10)
@@ -318,7 +318,7 @@ func _cuelga(q: Dictionary) -> void:
 	if q.has("p"): app.deco.saca(q)
 	else: _da({"cua": q})
 func extras() -> void:
-	var pa = sim.pa; var vi = pa.vi; var X: Dictionary = pa.X; head("Desafíos", "Radiación, oleadas, fechas y partida nueva plus"); rect(240, 140, 504, 200, C.card); title("Modo aguante", 262, 172, 27); parrafo("Oleadas cada vez más duras contra tu persiana. No perdés mercadería: a los tres robos se termina.", 262, 204, 460, 18, C.soft); text("Récord: %d" % X.agu, 262, 306, 22, C.gold, "left", 200, 700); var no: String = vi.puede_aguante(); btn("agu", "Rendirse" if vi.agu else (no if no else "Empezar"), 520, 280, 206, 48, func(): (vi.rinde_aguante() if vi.agu else vi.aguanta()); app.cerrar_tableta(), {"on": no == "" or vi.agu != null, "px": 20, "bg": C.red})
+	var pa = sim.pa; var vi = pa.vi; var X: Dictionary = pa.X; head("Desafíos", "Radiación, oleadas, fechas y partida nueva plus"); rect(240, 140, 504, 200, C.card); title("Modo aguante", 262, 172, 27); parrafo("Oleadas cada vez más duras contra tu persiana. No perdés mercadería: a los tres robos se termina.", 262, 204, 460, 18, C.soft); text("Récord: %d" % X.agu, 262, 306, 22, C.gold, "left", 200, 700); var no: String = vi.puede_aguante(); btn("agu", "Rendirse" if vi.agu else (no if no else "Empezar"), 520, 280, 206, 48, func(): (vi.rinde_aguante() if vi.agu else app.aguantar()); app.cerrar_tableta(), {"on": no == "" or vi.agu != null, "px": 20, "bg": C.red})
 	rect(752, 140, 504, 200, C.card); title("Partida nueva plus", 774, 172, 27); parrafo("Empezás otra vez con tus armas, trofeos y antigüedades. Los enemigos pegan más y aguantan más.", 774, 204, 460, 18, C.soft); var q: bool = str(sure) == "plus"; btn("plus", "Terminá la historia" if X.fin == "" else ("¿Seguro? Se reinicia el súper" if q else "Empezar vuelta %d" % (X.plus + 2)), 774, 280, 330, 48, func(): _plus(q), {"on": X.fin != "", "px": 18, "bg": C.red if q else C.green})
 	rect(240, 350, 1016, 190, C.card); title("Radiación y mutaciones", 262, 380, 27); rect(262, 402, 480, 20, C.line, 10); rect(262, 402, maxf(20, 4.8 * X.rad), 20, "#8fd32e", 10); text("Sube en las tormentas, los viajes y lo que comés. Al llenarse, mutás.", 262, 446, 17, C.soft, "left", 480); btn("yo", "Tomar yodo (%d)" % X.yodo, 262, 474, 230, 48, func(): vi.yodo(), {"on": X.yodo > 0 and X.rad > 0, "px": 19})
 	var i := 0
@@ -329,3 +329,62 @@ func extras() -> void:
 func _plus(q: bool) -> void:
 	if q: sure = null; app.reiniciar(true)
 	else: sure = "plus"
+
+# ---------- mi robot ----------
+func robot() -> void:
+	var r = app.robot; head("Mi robot"); text("A la izquierda tenés un espejo: movete y mirate", 400, 112, 19, C.soft); btn("rp", "Pilas y mejoras >" if page == 0 else "< Aspecto", 1000, 88, 256, 44, func(): page = 1 - mini(page, 1), {"bg": C.blue, "px": 20})
+	if page == 0: _aspecto(r)
+	else: _pilas(r)
+func _elige(r, k: String, d: int, n: int) -> void: r.look[k] = posmod(r.look[k] + d, n); r.guardar(); app.red.mi_look()
+func _aspecto(r) -> void:
+	var L := [["cuerpo", "Cuerpo", Robot.CUERPOS], ["gorro", "Arriba", Robot.GORROS], ["insignia", "Insignia del pecho", Robot.INSIGNIAS]]
+	for i in 3:
+		var e: Array = L[i]; var y := 146 + i * 92; rect(240, y, 1016, 82, C.card); text(e[1], 262, y + 42, 23, C.ink, "left", 320, 700); btn("a" + e[0], "<", 640, y + 12, 80, 58, func(): _elige(r, e[0], -1, e[2].size()), {"bg": C.side2, "px": 32}); title(e[2][r.look[e[0]]], 880, y + 42, 32, C.gold, "center", 300); btn("s" + e[0], ">", 1156, y + 12, 80, 58, func(): _elige(r, e[0], 1, e[2].size()), {"bg": C.side2, "px": 32})
+	var P := [["c1", "Pintura", Robot.COLORES], ["c2", "Detalles", Robot.COLORES], ["luz", "Luces", Robot.LUCES]]
+	for i in 3:
+		var e: Array = P[i]; var y := 422 + i * 86; rect(240, y, 1016, 76, C.card); text(e[1], 262, y + 38, 23, C.ink, "left", 190, 700)
+		for j in e[2].size(): btn("%s%d" % [e[0], j], "", 470 + j * 64, y + 11, 56, 54, func(): r.look[e[0]] = j; r.guardar(); app.red.mi_look(), {"bg": e[2][j], "r": 27 if r.look[e[0]] != j else 8}); rect(484 + j * 64, y + 56, 28, 6, C.gold, 3) if r.look[e[0]] == j else null
+	btn("az", "Al azar", 240, 690, 240, 56, func():
+		for k in {"cuerpo": 5, "gorro": 8, "insignia": 6, "c1": 12, "c2": 12, "luz": 6}: r.look[k] = randi() % {"cuerpo": 5, "gorro": 8, "insignia": 6, "c1": 12, "c2": 12, "luz": 6}[k]
+		r.guardar(); app.red.mi_look(), {"bg": C.side2})
+	text("Nombre", 520, 718, 21, C.soft); btn("nm", r.nombre, 620, 690, 300, 56, func(): r.nombre = ["Tuerca", "Chispa", "Lata", "Bulón", "Resorte", "Perno", "Válvula", "Óxido", "Cable", "Fusible"][randi() % 10] + "-%02d" % (randi() % 90 + 10); r.guardar(); app.red.mi_look(), {"bg": C.off, "fg": C.ink}); text("Tocalo para cambiarlo", 940, 718, 18, C.soft)
+func _pilas(r) -> void:
+	text("Pila puesta: %s" % ("ninguna, te quedan %d segundos" % ceili(r.resto) if r.nivel() <= 0 else "%s al %d %%, para %d minutos" % [Robot.PILAS[r.puesta.t][0].to_lower(), roundi(r.nivel() * 100), ceili(r.puesta.c * r.dura(r.puesta) / 60)]), 240, 156, 23, C.red if r.nivel() < .15 else C.ink, "left", 740, 700); var i := 0
+	for k in Robot.PILAS:
+		var e: Array = Robot.PILAS[k]; var x := 240 + i * 342; i += 1; rect(x, 182, 332, 170, C.card); rect(x + 18, 200, 34, 58, e[2], 8); rect(x + 27, 194, 16, 8, "#c79a4a", 3); title(e[0], x + 68, 214, 27, C.ink, "left", 250); text("Dura %d minutos" % (e[1] / 60), x + 68, 246, 19, C.soft); var no: String = "Nivel %d" % e[4] if S.lvl < e[4] else ("Sin lugar" if r.puesta != null and not r.pilas.has(null) else "")
+		btn("pi" + k, no if no else "Comprar · " + ps(e[3]), x + 16, 284, 300, 54, func(): sim.pay(e[3], "varios"); r.guarda(Robot.nueva(k)); r.guardar(); app.snd.suena("cash"), {"on": no == "" and S.money >= e[3], "px": 21})
+	var j := 0
+	for k in Robot.MODS:
+		var e: Array = Robot.MODS[k]; var x := 240 + (j % 3) * 342; var y := 366 + (j / 3) * 170; j += 1; var ya: bool = r.mods.has(k); var caja: bool = r.caja.has(k); rect(x, y, 332, 160, C.card if not ya else "#34421f"); title(e[0], x + 16, y + 28, 26, C.ink, "left", 300); parrafo(e[1], x + 16, y + 58, 300, 17, C.soft); var no: String = "Nivel %d" % e[3] if S.lvl < e[3] and not (ya or caja) else ""
+		btn("mo" + k, "Sacar" if ya else ("Poner" if caja else (no if no else "Armar · %d chatarra" % e[2])), x + 16, y + 102, 300, 48, func(): _mod(r, k, e, ya, caja), {"on": ya or (caja and r.mods.has(null)) or (not caja and no == "" and sim.pa.X.chat >= e[2]), "bg": C.side2 if ya else C.green, "px": 19})
+	text("Tres mejoras a la vez. También hay pilas y mejoras en las expediciones, y las celdas de energía de la góndola sirven.", 748, 724, 18, C.soft, "center", 1000)
+func _mod(r, k: String, e: Array, ya: bool, caja: bool) -> void:
+	if ya: r.mods[r.mods.find(k)] = null; r.caja.append(k)
+	elif caja: r.caja.erase(k); r.suma_mod(k)
+	else: sim.pa.X.chat -= e[2]; r.suma_mod(k); app.snd.suena("build")
+	r.guardar()
+
+# ---------- jugar con otros ----------
+var _ip := ""
+func amigos() -> void:
+	var n = app.red; head("Jugar con otros", "Hasta 4 robots en el mismo wifi, con Quest o con PC")
+	if n.error: text(n.error, 748, 150, 22, C.red, "center", 980, 700)
+	if n.modo == "anfitrion":
+		rect(240, 170, 1016, 150, C.card); title("Tu partida está abierta", 262, 206, 32, C.green); text("Los demás entran por Jugar con otros > Buscar. Si no aparece, que escriban este número:", 262, 246, 20, C.soft, "left", 960); title("   ".join(n.ips()) if n.ips().size() else "Conectate a un wifi", 262, 290, 36, C.gold, "left", 960); _lista_robots(n, 340); btn("cr", "Cerrar la partida", 240, 680, 300, 60, n.salir, {"bg": C.red})
+	elif n.modo == "invitado": rect(240, 170, 1016, 90, C.card); title("Estás en la partida de " + n.otros[0].nombre if n.otros.has(0) else "Conectado", 262, 216, 32, C.green, "left", 960); _lista_robots(n, 290); btn("cr", "Volver a mi partida", 240, 680, 320, 60, n.salir, {"bg": C.red})
+	elif n.modo == "entrando": title("Conectando…", 748, 400, 44, C.gold, "center")
+	elif n.modo == "buscando":
+		text("Buscando partidas en este wifi…", 262, 176, 22, C.soft); var i := 0
+		for ip in n.hallados: var h: Dictionary = n.hallados[ip]; var y := 200 + i * 86; i += 1; rect(240, y, 580, 78, C.card); title(h.nombre, 260, y + 28, 27); text("Día %d · %d de 4 · %s" % [h.dia, h.n, ip], 260, y + 58, 17, C.soft); btn("en" + ip, "Entrar" if h.ver == n.VERSION else "Otra versión", 640, y + 12, 166, 54, func(): n.unirse(ip), {"on": h.ver == n.VERSION and h.n < 4, "px": 20})
+		rect(840, 200, 416, 460, C.card); text("O escribí el número del anfitrión", 1048, 226, 19, C.soft, "center", 390); title(_ip if _ip else "192.168.…", 1048, 268, 32, C.gold if _ip else C.soft, "center", 390)
+		for k in 12: var t: String = "123456789.0<"[k]; btn("k%d" % k, t, 862 + (k % 3) * 126, 300 + (k / 3) * 70, 118, 62, func(): _ip = _ip.left(-1) if t == "<" else (_ip + t).left(15), {"bg": C.side2, "px": 28})
+		btn("ir", "Entrar", 862, 590, 370, 58, func(): n.unirse(_ip), {"on": _ip.is_valid_ip_address()}); btn("nb", "Dejar de buscar", 240, 680, 280, 60, n.cortar, {"bg": C.mute})
+	else:
+		rect(240, 170, 500, 330, C.card); title("Abrir mi partida", 490, 216, 34, C.gold, "center"); parrafo("Tus amigos entran a tu súper. La plata, el local y las expediciones son de todos.\n\nSe guarda en tu visor.", 270, 260, 440, 21, C.soft); btn("ab", "Abrir", 340, 416, 300, 64, func(): n.crear())
+		rect(756, 170, 500, 330, C.card); title("Entrar a la de otro", 1006, 216, 34, C.gold, "center"); parrafo("Llevás tu robot, tus pilas y tus mejoras. Tu súper queda guardado y te espera.", 786, 260, 440, 21, C.soft); btn("bu", "Buscar", 856, 416, 300, 64, func(): n.buscar(), {"bg": C.blue})
+		text("Todos tienen que estar en el mismo wifi y con la misma versión del juego.", 748, 550, 21, C.ink, "center", 980); text("Si un compañero se apaga, ponele una pila en el pecho y revive.", 748, 586, 20, C.soft, "center", 980); text("Entre todos van a las expediciones; al refugio y a la feria, cada uno cuando quiere.", 748, 620, 20, C.soft, "center", 980)
+func _lista_robots(n, y0: float) -> void:
+	var L := [[app.robot.nombre + " (vos)", app.robot.look, sim.pa.X.vida, app.robot.nivel()]]
+	for o in n.otros.values(): L.append([o.nombre, o.look, o.vida, o.vivo])
+	for i in L.size(): var y := y0 + i * 82; rect(240, y, 1016, 74, C.card); rect(260, y + 13, 48, 48, Robot.COLORES[L[i][1].c1], 24); rect(274, y + 27, 20, 20, Robot.LUCES[L[i][1].luz], 10); title(L[i][0], 330, y + 38, 28, C.ink, "left", 420); text("Vida %d" % L[i][2], 900, y + 38, 21, C.soft); text("Pila %d %%" % roundi(L[i][3] * 100), 1080, y + 38, 21, C.red if L[i][3] < .15 else C.green, "left", 160, 700)
+	if L.size() < 2: text("Todavía estás solo. Esperá a que entre alguien.", 748, y0 + 120, 22, C.soft, "center", 900)

@@ -1,10 +1,19 @@
-# Súper Barrio VR
+# Súper Apocalipsis VR
+
+(Antes, Súper Barrio VR. La versión web vieja conserva ese nombre.)
 
 Simulador de supermercado postapocalíptico y retrofuturista para Meta Quest 2 (y Quest 3), en el navegador y sin instalar nada. Se juega parado o sentado, con los mandos o solo con las manos.
 
 **Jugar:** abrí `https://cappuccinoarg222.github.io/super/` en el navegador de las Quest y tocá "Entrar en realidad virtual". También se puede probar en compu o celular.
 
-**Instalar en las Quest (versión nativa, la recomendada):** [super-barrio-nativo.apk](https://github.com/CappuccinoArg222/CappuccinoArg222.github.io/releases/download/super-barrio/super-barrio-nativo.apk). Corre directo en el visor, sin navegador ni internet. Necesita el modo desarrollador y SideQuest o Meta Quest Developer Hub; después aparece en Biblioteca > Orígenes desconocidos. Para actualizar, instalá el APK nuevo encima: la partida se conserva.
+**Descargar (versión nativa, la recomendada):** en [la página de descargas](https://github.com/CappuccinoArg222/CappuccinoArg222.github.io/releases/tag/super-apocalipsis).
+
+- **Quest 2, 3 y 3S:** `super-apocalipsis-quest.apk`. Corre directo en el visor, sin PC ni internet. Se instala con el modo desarrollador y SideQuest. Si tenías Súper Barrio nativo, se actualiza encima y no se pierde la partida.
+- **PC con visor (PCVR):** `super-apocalipsis-pc.zip`. Se descomprime y se abre con "Abrir con SteamVR".
+
+**Jugar con otros:** hasta 4 en el mismo wifi, mezclando Quest y PC, todos con la misma versión. Tableta > Jugar con otros: uno abre la partida y los demás buscan. La partida se guarda en el visor del anfitrión.
+
+**El robot:** cada jugador es un robot flotante con dos brazos que siguen los mandos o las manos (Tableta > Mi robot). Vive a pila: sin pila aguanta un minuto. La mochila se agarra por encima del hombro y se abre al traerla al frente.
 
 La app anterior, [super-barrio.apk](https://github.com/CappuccinoArg222/CappuccinoArg222.github.io/releases/download/super-barrio/super-barrio.apk), abre la página web dentro del visor. Son apps separadas y no comparten la partida.
 
@@ -46,10 +55,11 @@ En compu: WASD, arrastrar para mirar, clic para actuar, E tableta, R girar muebl
 
 **También:** voces, radio propia desde el refugio, camión que se maneja con el volante (o ir directo), sigilo con botellas y golpes por la espalda, el final adentro del Mercado Cenit, sótano detrás de la puerta tapiada del depósito, empleados con carácter que se hieren y acompañan en los viajes, clientes especiales, prisioneros, marca propia, sucursal, rodillo, carteles escritos a mano y fotos, feria con tiro al blanco, latas y maquinita, radiación y mutaciones, bestias en las tormentas (apagar todo en el tablero), Carnaval, invierno nuclear y Navidad, pesadillas, modo aguante, dificultad y partida nueva plus.
 
-**Versión nativa** (`nativo/`): Godot 4.6 con OpenXR. `src/sim.gd` reglas, `src/mundo.gd` y `src/gente.gd` dibujo, `src/main.gd` manos, mandos y bucle, `src/paramo.gd` historia, bandos, noches, huerta y cocina, `src/viaje.gd` lugares para saquear, `src/accion.gd` lo que se hace con las manos fuera de atender, `src/manos.gd` cinturón, golpes, tiros y señas, `src/vida.gd` reglas de la segunda tanda, `src/ruta.gd` el camión, `src/feria.gd` los juegos, `src/deco.gd` pintura, carteles y fotos, `src/boca.gd` las voces, `src/historia.gd` y `src/extra.gd` textos y números nuevos, `src/tableta.gd` y `src/cajero.gd` pantallas, `shaders/` luz. Los modelos, texturas, sonidos y números salen de la versión web con `python3 super/nativo/herramientas/exportar.py`; si cambiás `src/data.js` o un modelo, volvé a correrlo. Personas, muebles, lugares, relieves y sonidos nuevos se modelan por código en la misma carpeta (`personas.py`, `muebles.py`, `cosas.py`, `cosas2.py`, `relieves.py`, `sonidos.py`, `sonidos2.py`). Las voces las graba `voces.py` con el modelo Supertonic 3 (licencia OpenRAIL-M; el modelo no se incluye) a partir de lo que junta `textos.gd`. GitHub la prueba, compila y publica (`.github/workflows/super-nativo.yml`) cuando cambia `super/nativo`. `firma.keystore` es pública a propósito: permite actualizar sin perder la partida. Instalá solo el APK de este repo.
+**Versión nativa** (`nativo/`): Godot 4.6 con OpenXR. `src/sim.gd` reglas, `src/mundo.gd` y `src/gente.gd` dibujo, `src/main.gd` manos, mandos y bucle, `src/robot.gd` pilas y mejoras, `src/moch.gd` mochila, `src/cuerpos.gd` dibujo de los robots, `src/red.gd` partidas por wifi, `src/paramo.gd` historia, bandos, noches, huerta y cocina, `src/viaje.gd` lugares para saquear, `src/accion.gd` lo que se hace con las manos fuera de atender, `src/manos.gd` cinturón, golpes, tiros y señas, `src/vida.gd` reglas de la segunda tanda, `src/ruta.gd` el camión, `src/feria.gd` los juegos, `src/deco.gd` pintura, carteles y fotos, `src/boca.gd` las voces, `src/historia.gd` y `src/extra.gd` textos y números nuevos, `src/tableta.gd` y `src/cajero.gd` pantallas, `shaders/` luz. Los modelos, texturas, sonidos y números salen de la versión web con `python3 super/nativo/herramientas/exportar.py`; si cambiás `src/data.js` o un modelo, volvé a correrlo. Personas, muebles, lugares, relieves y sonidos nuevos se modelan por código en la misma carpeta (`personas.py`, `muebles.py`, `cosas.py`, `cosas2.py`, `relieves.py`, `sonidos.py`, `sonidos2.py`). Las voces las graba `voces.py` con el modelo Supertonic 3 (licencia OpenRAIL-M; el modelo no se incluye) a partir de lo que junta `textos.gd`. GitHub la prueba, compila y publica (`.github/workflows/super-nativo.yml`) cuando cambia `super/nativo`. `firma.keystore` es pública a propósito: permite actualizar sin perder la partida. Instalá solo el APK de este repo.
 
 - `godot --headless --path super/nativo -s pruebas/sim.gd` prueba las reglas (`-- campana` juega la campaña entera).
 - `godot --headless --fixed-fps 60 --path super/nativo -s pruebas/juego.gd` juega con mandos y manos simulados.
+- `godot --headless --path super/nativo -s pruebas/red.gd` abre dos juegos y los hace jugar juntos.
 
 **Versión web:** sin compilación, con el `three.js` de `../vendor`. `src/data.js` catálogo y números, `src/sim.js` reglas, `src/geo.js` mallas y etiquetas, `src/mundo.js` luz, calle, local y cielo, `src/gente.js` personajes, `src/gfx.js` muebles, productos y dibujo, `src/ui.js` pantallas, `src/audio.js` sonido, `src/main.js` mandos, manos y bucle.
 
