@@ -691,8 +691,9 @@ func stepFoes(dt: float) -> void:
 		g._aim = atan2(o.x - g.x, o.z - g.z) if o else null; g._cd = g.get("_cd", 0.0) - dt
 		if o and g._cd <= 0: g._cd = 1.5; emit("shot", {"a": Vector3(g.x, 1.15, g.z), "b": Vector3(o.x, 1.1, o.z)}); hit(o, 1.0, uno_(), Vector3(o.x - g.x, 0, o.z - g.z).normalized())
 	if not raid.left and not foes.any(func(f): return f.kind != "bug" and f.st != "down"):
-		var lost: int = raid.lost; var fin: bool = raid.has("fin"); raid = null; pa.fuegos = []
+		var lost: int = raid.lost; var fin: bool = raid.has("fin"); var pat: bool = raid.j == "patrona"; raid = null; pa.fuegos = []
 		if fin: pa.gano()
+		elif pat: pa.perdio()
 		if not lost: stat("raids"); happy(3); gain(30 + S.lvl * 4)
 		else: happy(-1.5)
 		emit("raidend", {"won": not lost, "lost": lost}); checkGoals()

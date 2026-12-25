@@ -409,7 +409,7 @@ func _navegar(dt: float) -> bool:
 		if not n.on:
 			if L < .035: continue
 			n.on = true; n.f = mira.rotated(Vector3.UP, -rig.rotation.y); n.r = Vector3(-n.f.z, 0, n.f.x); n.walk = p.lado == ("right" if opt.zurdo else "left") and not acc.peligro(); # de viaje la otra mano dispara: esta camina o gira
-			 n.eje = "walk" if n.walk or absf(d.dot(n.f)) > absf(d.dot(n.r)) else "turn"; n.q = rig.to_local(p.pos) - n.a - d; snd.suena("click")
+			n.eje = "walk" if n.walk or absf(d.dot(n.f)) > absf(d.dot(n.r)) else "turn"; n.q = rig.to_local(p.pos) - n.a - d; snd.suena("click")
 		var O := rig.to_global(n.a + n.q); p.joy.visible = true; p.joy.get_child(0).global_position = O; var w: Vector3; var hasta: float
 		if n.eje == "walk":
 			if not n.walk: d = n.f * d.dot(n.f)
@@ -509,6 +509,7 @@ func _process(dt_: float) -> void:
 	_palancas(dt); cabeza = cam.global_position; cool -= dt; guardaT += dt
 	if guardaT > 45 and not fantasma and not acc.peligro(): guardar()
 	if not opt.foes: sim.foes = []; sim.raid = null; sim.S.raidAt = 0; sim.pa.golpes = null; sim.pa.fuegos = []
+	if not opt.foes and sim.pa.flag("final") and sim.pa.X.fin == "" and sim.S.phase == "open" and sim.pa.charla == null: sim.pa.gano() # sin peleas, la historia igual termina
 	_caja_cercana(); _barra_lugar(dt); _reloj_lugar()
 	for q in paneles: q.cuadrar(dt, 1.0 if q == watP else .5); q.quiere = null
 	pendiente += dt; par = not par

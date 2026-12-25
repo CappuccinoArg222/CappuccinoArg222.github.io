@@ -14,7 +14,7 @@ func _initialize() -> void:
 	for p in Datos.PROD:
 		for f in Datos.FURN.values():
 			if f.get("keep") == p.keep: ok(Datos.layout(p, f.slots[0])[3] >= 2, p.id); break
-	reglas(); asalto(false); asalto(true); cortes(); paramo(); trueque(); casa(); noches(); viajes(); viejas()
+	reglas(); asalto(false); asalto(true); cortes(); patrona(); paramo(); trueque(); casa(); noches(); viajes(); viejas()
 	var larga := OS.get_cmdline_user_args().has("campana"); campana(7, 260 if larga else 12, larga)
 	print("Todo bien" if not mal else "%d fallas" % mal); quit(1 if mal else 0)
 
@@ -56,7 +56,7 @@ func asalto(pelea: bool) -> void:
 
 func pega(s: Sim) -> void:
 	for f in s.foes:
-		if f.st != "down": s.hit(f, 1.0, s.uno_()); return
+		if f.st != "down": s.hit(f, 1.0, "brazoL" if f.get("j") == "patrona" and not f.cut & 2 else s.uno_()); return
 func cortes() -> void: # desmembrar cambia la pelea
 	var s := Sim.new(null, 9); s.open(); s.S.lvl = 20; s.startRaid(3); var a := s.addFoe("raider"); a.hp = 50.0; a.max = 50.0; s.hit(a, 21, "piernaL", Vector3.RIGHT, true); ok(a.cut & 8 and a.cojo and a.st != "down", "corta una pierna y se arrastra")
 	s.hit(a, 21, "brazoR", Vector3.RIGHT, true); ok(a.cut & 4 and a.st == "run", "sin el brazo del arma, huye"); var b := s.addFoe("raider"); b.hp = 6.0; b.max = 6.0; s.hit(b, 9, "cabeza", Vector3.RIGHT, true); ok(b.st == "down" and b.cut & 1, "decapita")
@@ -79,6 +79,10 @@ func cortes() -> void: # desmembrar cambia la pelea
 			if n % 60 == 0: pega(s)
 			s.ev.clear()
 		ok(s.raid == null and cosas.has("barr") and cosas.has("mina") and cosas.has({"mecha": "molotov", "enjambre": "cria"}.get(j, "barr")), "%s usa lo suyo y las trampas andan: %s" % [j, cosas.keys()])
+func patrona() -> void: # si gana ella, no vuelve todos los días
+	var s := Sim.new(null, 9); llenar(s); s.S.lvl = 33; s.pa.X.flags.final = 1; s.pa.X.np.quiroga = {"paso": 3, "dia": 1}; s.open(); s.S.raidBoss = true; s.startRaid(); ok(s.raid.j == "patrona", "viene La Patrona"); var n := 0
+	while s.raid and n < 9000: n += 1; s.tick(.05)
+	ok(s.raid == null and not s.pa.flag("final") and s.pa.X.np.quiroga.paso == 2 and s.pa.X.fin == "", "si se escapa, hay revancha")
 func charlar(s: Sim, v: Dictionary, que := -1) -> void: # elige la primera respuesta posible
 	v.st = "espera"; s.pa.hablar(v); var g := 0
 	while s.pa.charla and g < 6:

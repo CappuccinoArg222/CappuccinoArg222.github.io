@@ -467,6 +467,8 @@ func tick(dt: float) -> void:
 	if s.raid == null: X.vida = minf(100, X.vida + dt * 1.2)
 
 # ---------- final de la historia ----------
+func perdio() -> void: # si se escapa, Quiroga vuelve en unos días con otro plan: no asalta todos los días
+	X.flags.erase("final"); X.np.quiroga = {"paso": H.P.quiroga.pasos.size() - 1, "dia": s.S.day, "vino": s.S.day}; s.emit("msg", "La Patrona se escapó\nQuiroga va a volver con otro plan")
 func gano() -> void: # cayó La Patrona
 	if X.fin != "": return
 	var v := {"np": "fin", "name": "El barrio", "st": "", "x": 4.0, "z": -2.5}; X.riv.f = 0.0; X.riv.guerra = 0
