@@ -606,7 +606,7 @@ func _cursor(p, T: Dictionary) -> void:
 	if p.linea.visible: var L := clampf(T.t if hay else 1.2, .05, 6); var y := Vector3.UP if absf(p.d.y) < .99 else Vector3.RIGHT; var x: Vector3 = y.cross(p.d).normalized(); p.linea.global_transform = Transform3D(Basis(x, p.d * L, x.cross(p.d)), p.o + p.d * L / 2); Puntero.pinta(p.linea, Color(c, .5))
 	p.punto.visible = hay and T.t > 0
 	if p.punto.visible: p.punto.position = T.p; p.punto.scale = Vector3.ONE * (.0035 + T.t * .0028); Puntero.pinta(p.punto, c)
-	p.marca.visible = T.has("box") and not (T.k in ["foe", "npc", "mascota", "thief", "bestia", "emp", "pato", "pared"])
+	p.marca.visible = T.has("box") and not (T.k in ["foe", "npc", "mascota", "thief", "bestia", "emp", "pato", "pared", "puesto"])
 	if p.marca.visible: var b: AABB = T.box.grow(.006); p.marca.position = b.get_center(); p.marca.scale = b.size; var mal: bool = T.k == "slot" and p.hold and sim.fits(T.f, T.i, p.hold.box.p if p.hold.has("box") else p.hold.p) != ""; Puntero.pinta(p.marca, Color(Color("#ff6a5a") if mal else c, .2))
 	var caja: bool = p.hold != null and p.hold.has("box") and T.k == "floor" and cerca_de(T); p.aro.visible = T.k == "floor" and not fantasma and not (p.nav and p.nav.on) and not armado(p) and (puede_saltar(p) or caja)
 	if p.aro.visible: p.aro.position = Vector3(T.x, .02, T.z); var ok: bool = sim.walk(T.x, T.z) if caja and not acc.sitio else libre_en(T); Puntero.pinta(p.aro, Color(("#ffe08a" if caja else "#4fe08a") if ok else "#ff6a5a", .85))
@@ -641,6 +641,6 @@ func _carteles(dt: float) -> void:
 		aviso.visible = avisos.size() > 0
 		if aviso.visible: aviso.text = avisos.pop_front(); avisoT = 2.6 + aviso.text.length() * .025; aviso.position = o
 	if aviso.visible: aviso.position = aviso.position.lerp(o, 1 - exp(-dt * 4))
-	if sim.S.tut < Datos.TUT.size() and not tabP.on:
+	if sim.S.tut < Datos.TUT.size() and not tabP.on and not acc.sitio:
 		tipT -= dt
 		if tipT <= 0: tipT = 34; toast("%d. %s\n%s" % [sim.S.tut + 1, Datos.TUT[sim.S.tut][0], Datos.TUT[sim.S.tut][1]])

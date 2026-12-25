@@ -53,12 +53,12 @@ func sube(p) -> bool:
 	if _ya[p.i]: _ya[p.i] = false; return true # el botón de soltar ya la tiró: no se va otra al levantarlo
 	if agarre[p.i] != null: _suelta_enemigo(p); return true
 	var H = p.hold
-	if H and (H.has("n") or H.has("bot") or H.has("pel")) and rap(p) > 1.7 and g.t - _desde[p.i] > .3: tira(p); return true
+	if H and (H.has("n") or H.has("bot") or H.has("pel")) and rap(p) > (1.7 if acc.hay_pelea() or not H.has("n") else 2.8) and g.t - _desde[p.i] > .3: tira(p); return true
 	return false
 func soltar(p) -> bool: # el botón de soltar, o guardar lo que se tiene
 	var H = p.hold
 	if H == null: return false
-	if (H.has("n") or H.has("bot") or H.has("pel")) and rap(p) > 1.3: tira(p); _ya[p.i] = not p.es_mano; return true
+	if (H.has("n") or H.has("bot") or H.has("pel")) and rap(p) > (1.3 if acc.hay_pelea() or not H.has("n") else 2.4): tira(p); _ya[p.i] = not p.es_mano; return true
 	for k in ["cart", "bot", "pel", "vd", "cam", "rod", "cua"]:
 		if H.has(k):
 			if k == "bot" and acc.sitio: acc.sitio.bot += 1

@@ -53,7 +53,7 @@ func cuadro(dt: float) -> void:
 	var v = acc.sitio; var ref: bool = v != null and v.k == "refugio" and acc.pa.X.prem.has("maquinita"); var hay: bool = aca() or ref
 	if maq.on != hay: maq.on = hay; maq.s.sucia = true; juego = "" if not hay else juego
 	if not hay: return
-	maq.position = Vector3(9.6, 1.46, -2.2) if aca() else Vector3(6.9, 1.46, 2.2); maq.rotation = Vector3(-.12, 0.0 if aca() else PI, 0)
+	maq.position = Vector3(9.6, 1.44, -2.12) if aca() else Vector3(6.9, 1.44, 2.12); maq.rotation = Vector3(-.04, 0.0 if aca() else PI, 0)
 	if juego == "maq": _maquina(dt)
 	if not aca(): return
 	for q in patos:

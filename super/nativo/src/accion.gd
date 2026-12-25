@@ -352,6 +352,7 @@ func viajar(k: String) -> void:
 	if puede(k) or cambiando or sitio: return
 	g.cerrar_tableta(); g._vaciar_manos(); pa.despues(); g.fin_fantasma() if g.fantasma else null; g.guardar(); fundido(_llega.bind("ruta", k) if E.LUGAR.has(k) and E.LUGAR[k].has("cam") and g.opt.ruta else _llega.bind(k))
 func _llega(k: String, dest := "") -> void:
+	g.avisos.clear() # los carteles de antes ya no vienen al caso
 	if sitio: g.mundo.salir(); g.rig.position.y = vuelta[0].y # se bajó del camión
 	else: vuelta = [g.rig.position, g.rig.rotation.y]
 	var v = Viaje.new(g.sim, k) if k != "ruta" else Ruta.new(g.sim, dest); var L: Dictionary = E.lugar(k)
@@ -389,7 +390,7 @@ func _vuelve(bien: bool) -> void:
 	g.snd.suena("win" if bien else "close")
 	g.toast("De vuelta en casa\nLa mercadería quedó en la vereda" if bien else "Te desmayaste\nEn el páramo brutal se pierde todo" if pa.X.dif == 2 else "Te desmayaste y te trajeron\nPerdiste parte del botín")
 	g.tableta.ir("viajes"); g.tableta.page = 1
-	if not g.tabP.on: g.alternar_tableta()
+	if not g.tabP.on and pa.charla == null: g.alternar_tableta()
 
 # ---------- novedades ----------
 func novedad(k: String, d: Variant) -> void:

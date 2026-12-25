@@ -243,7 +243,7 @@ func _mutante(v: Dictionary) -> void:
 func _coima(v: Dictionary) -> void:
 	X.chat -= 20; X.insp = s.S.day
 	if azar() < .6: _fin(v, "inspectora_coima")
-	else: var c: int = 14000 + s.S.lvl * 1200; s.pay(c, "varios"); s.happy(-2); _fin(v, "inspectora_mal", "− " + Datos.pesoK(c))
+	else: var c: int = mini(14000 + s.S.lvl * 1200, maxi(4000, s.S.money / 6)); s.pay(c, "varios"); s.happy(-2); _fin(v, "inspectora_mal", "− " + Datos.pesoK(c))
 func ronda(v: Dictionary, dt: float) -> void: # la inspectora recorre el local y vuelve
 	if v.ruta.size():
 		var q: Array = v.ruta[0]; var p: Vector2 = s.near(q[0], q[1])
@@ -251,7 +251,7 @@ func ronda(v: Dictionary, dt: float) -> void: # la inspectora recorre el local y
 		return
 	v.st = "espera"; v.t = 0.0; var mal: int = s.S.dirt.size() + 2 * s.foes.filter(func(f): return f.kind == "bug" and f.st != "down").size() + s.S.dirt.filter(func(d): return d.get("k") == "sangre").size()
 	if mal <= 2: var c: int = 15000 + s.S.lvl * 900; s.stat("diplomas"); s.earn(c, false); s.happy(5); s.gain(60 + s.S.lvl * 3); _fin(v, "inspectora_si", "+ %s · +5 de fama" % Datos.pesoK(c))
-	else: var c: int = 7000 + s.S.lvl * 700; s.pay(c, "varios"); s.happy(-3); _fin(v, "inspectora_no", "− %s · −3 de fama" % Datos.pesoK(c))
+	else: var c: int = mini(7000 + s.S.lvl * 700, maxi(2000, s.S.money / 8)); s.pay(c, "varios"); s.happy(-3); _fin(v, "inspectora_no", "− %s · −3 de fama" % Datos.pesoK(c))
 	s.emit("espera", v)
 func _asusta(dt: float) -> void: # la gente se corre del mutante, hasta que lo conoce
 	if pa.flag("musgo"): return

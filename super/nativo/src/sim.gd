@@ -491,7 +491,11 @@ func stepCust(c: Dictionary, dt: float) -> void:
 				else: c.st = "queue"; c.reg = null; c.w = 0.0
 				return
 			var q: Dictionary = c.list[0]; var h = find(q.p, c)
-			if h == null: say(c, "No hay " + Datos.BY[q.p].name.to_lower()); stat("missing"); happy(-.1); c.mood -= 1; c.list.pop_front(); return
+			
+			if h == null:
+				say(c, "No hay " + Datos.BY[q.p].name.to_lower()); stat("missing"); c.list.pop_front()
+				if not q.p in ["marca", "fecha"] and S.today.missing <= 90: happy(-.1); c.mood -= 1 # un mal día no hunde la fama de semanas
+				return
 			c.f = h[0]; c.k = h[1]; c.st = "goto"
 		"goto":
 			var s = c.f.slots[c.k] if c.f and ix(S.furn, c.f) >= 0 else null; var p = stand(c.f, c.k) if s and s.p == c.list[0].p and s.n else null
@@ -519,6 +523,10 @@ func stepCust(c: Dictionary, dt: float) -> void:
 			c.w += dt
 			if c.w > 120 and not c.warn: c.warn = true; say(c, "¿Me cobrás?"); happy(-.2)
 		"out", "flee":
+			if c.get("_choca", 0.0) > 0: # espera con la mano en alto
+				c._choca -= dt; c.mov = false
+				if pa.yo != null: c.ang = atan2(pa.yo.x - c.x, pa.yo.y - c.z)
+				return
 			if pa.cerrado and c.z < 0: c.mov = false; return
 			if c.st == "out" and not c.get("_com", false) and c.z < -1:
 				c._com = true

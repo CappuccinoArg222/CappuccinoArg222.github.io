@@ -429,6 +429,17 @@ func mima(dt: float) -> void:
 	if mascota: mascota.feliz = .5; X.masc.am = minf(100, X.masc.am + dt * 2.2); s.happy(dt * .02)
 func _anda_mascota(dt: float) -> void:
 	var m: Dictionary = mascota; m.ladra = maxf(0, m.ladra - dt); m.feliz = maxf(0, m.feliz - dt); m.e -= dt; var o = null
+	if m.get("orden", "") != "": # lo que le pediste con la mano
+		m.ot -= dt; var ord: String = m.orden if m.ot > 0 else ""; m.orden = ord
+		if ord == "ven" and yo != null:
+			var p: Vector2 = s.near(yo.x, yo.y); m.sienta = s.go(m, p.x, p.y, 2.4, dt, .9); m.ang = atan2(yo.x - m.x, yo.y - m.z) if m.sienta else m.ang; return
+		if ord == "ataca":
+			for f in s.foes:
+				if f.kind != "bug" and f.st != "down" and (o == null or Vector2(f.x - m.x, f.z - m.z).length() < Vector2(o.x - m.x, o.z - m.z).length()): o = f
+			if o:
+				m.sienta = false
+				if s.go(m, o.x, o.z, 2.9, dt, .8) and m.e < 0: m.e = .8; m.ladra = .5; s.hit(o, 1.0 + X.masc.am / 70.0, "canillaL" if azar() < .5 else "canillaR", Vector3(o.x - m.x, 0, o.z - m.z).normalized()); s.emit("ladra", m)
+				return
 	for c in s.cust:
 		if c.st == "flee": o = c
 	if o == null:
