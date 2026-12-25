@@ -3,10 +3,11 @@ extends RefCounted
 ## Todo lo que se guarda vive en s.S.px; lo que empieza con "_" es de la sesión.
 const Datos := preload("res://src/datos.gd")
 const E := preload("res://src/extra.gd")
-const H := preload("res://src/historia.gd")
-const BASE := {"chat": 10, "fac": {"faro": 0, "cara": 0, "oxi": 0}, "pedF": null, "np": {}, "flags": {}, "fin": "", "mios": [], "semi": {"tomate": 0, "papa": 0, "zanahoria": 0, "lechuga": 0, "morron": 0, "cebolla": 0}, "masc": null, "armas": ["rayos"], "arma": "rayos", "tal": {}, "nafta": 1, "vendas": 1, "vida": 100.0, "barr": [0.0, 0.0], "minas": [], "barrio": 0, "riv": {"f": 40.0, "prox": 9, "guerra": 0, "tienta": null}, "refu": [], "trof": [], "obj": {}, "exp": {}, "salio": 0, "jefe": 0, "gote": [], "vis": 0}
+const H := preload("res://src/historia.gd"); const Vida := preload("res://src/vida.gd")
+const BASE := {"chat": 10, "fac": {"faro": 0, "cara": 0, "oxi": 0}, "pedF": null, "np": {}, "flags": {}, "fin": "", "mios": [], "semi": {"tomate": 0, "papa": 0, "zanahoria": 0, "lechuga": 0, "morron": 0, "cebolla": 0}, "masc": null, "armas": ["rayos"], "arma": "rayos", "tal": {}, "nafta": 1, "vendas": 1, "vida": 100.0, "barr": [0.0, 0.0], "minas": [], "barrio": 0, "riv": {"f": 40.0, "prox": 9, "guerra": 0, "tienta": null}, "refu": [], "trof": [], "obj": {}, "exp": {}, "salio": 0, "jefe": 0, "gote": [], "vis": 0,
+	"dif": 1, "plus": 0, "rad": 0.0, "mut": [], "yodo": 0, "marca": null, "gus": null, "aviso": null, "airD": 0, "tema": "radio", "pres": [], "insp": 0, "suc": null, "sot": 0, "tapia": 3, "agu": 0, "tick": 0, "prem": [], "cuad": [], "pint": null, "sue": 0, "sueD": 0, "salF": false, "acom": null, "rec": {}}
 const TABLERO := Vector3(1.75, 1.35, -.14); const ESPERA := [Vector2(2.1, -1.3), Vector2(5.9, -1.4), Vector2(2.4, -2.3)]
-var s; var X: Dictionary; var amigos := []; var mascota = null; var fuegos := []; var apagon := 0.0; var golpes = null; var cerrado := false; var pico := 0.0; var _bien := 0.0; var charla = null; var yo = null; var agenda := []; var nocheT := -1.0; var _t := 0.0; var _g := 0.0
+var s; var X: Dictionary; var amigos := []; var mascota = null; var fuegos := []; var apagon := 0.0; var golpes = null; var cerrado := false; var pico := 0.0; var _bien := 0.0; var charla = null; var yo = null; var agenda := []; var nocheT := -1.0; var _t := 0.0; var _g := 0.0; var vi: Vida
 
 func _init(sim) -> void:
 	s = sim
@@ -14,7 +15,7 @@ func _init(sim) -> void:
 	X = s.S.px
 	for k in BASE:
 		if not X.has(k): X[k] = BASE[k].duplicate(true) if BASE[k] is Array or BASE[k] is Dictionary else BASE[k]
-	_mascota()
+	_mascota(); vi = Vida.new(self)
 func azar() -> float: return s.rnd()
 func uno(a: Array) -> Variant: return a[mini(a.size() - 1, int(azar() * a.size()))]
 func fac(k: String) -> int: return X.fac[k]
@@ -24,9 +25,9 @@ func tiene(k: String) -> bool: return s.S.furn.any(func(f): return Datos.FURN[f.
 
 # ---------- cómo pesa el mundo en las cuentas ----------
 func k_cost() -> float: return (.94 if fac("cara") >= 30 else (1.06 if fac("cara") <= -30 else 1.0)) * (.95 if X.fin == "cara" else 1.0)
-func k_luz() -> float: return (.8 if fac("faro") >= 30 else (1.2 if fac("faro") <= -30 else 1.0)) * (.7 if X.fin == "faro" else 1.0)
-func k_asalto() -> float: return (.5 if fac("oxi") >= 30 else (1.35 if fac("oxi") <= -30 else 1.0)) * (.5 if X.fin == "oxi" else 1.0)
-func k_gente() -> float: return (1 + .04 * X.barrio + (.1 if X.fin == "barrio" else 0.0)) * (.82 if X.riv.guerra > 0 and not barato() else 1.0) * (0.0 if pico > 0 or cerrado else 1.0) * (.75 if apagon > 0 else 1.0)
+func k_luz() -> float: return (.8 if fac("faro") >= 30 else (1.2 if fac("faro") <= -30 else 1.0)) * (.7 if X.fin == "faro" else 1.0) * (.5 if flag("reactor") else 1.0)
+func k_asalto() -> float: return (.5 if fac("oxi") >= 30 else (1.35 if fac("oxi") <= -30 else 1.0)) * (.5 if X.fin == "oxi" else 1.0) * vi.dif()[3]
+func k_gente() -> float: return (1 + .04 * X.barrio + (.1 if X.fin == "barrio" else 0.0)) * (.82 if X.riv.guerra > 0 and not barato() else 1.0) * (0.0 if pico > 0 or cerrado else 1.0) * (.75 if apagon > 0 else 1.0) * vi.k_gente()
 func barato() -> bool: # promedio de lo que tenés en venta contra el mercado
 	var n := 0; var a := 0.0
 	for p in s.products(): a += s.S.price[p.id] / float(s.market(p)); n += 1
@@ -49,7 +50,7 @@ func da(d: Dictionary) -> String: # devuelve un resumen corto de lo que se ganó
 				for f in v: quiere(f, v[f]); o.append("%s %+d" % [E.FAC[f].name, v[f]])
 			"semi":
 				for f in v: X.semi[f] += v[f]; o.append("%d semillas de %s" % [v[f], E.SEMI[f].to_lower()])
-			"vendas", "nafta": X[k] += v; o.append("+%d %s" % [v, k])
+			"vendas", "nafta", "yodo": X[k] += v; o.append("+%d %s" % [v, k])
 			"flag": X.flags[v] = s.S.day
 			"obj": X.mios.append(v); o.append(E.OBJ[v][0])
 			"masc": X.masc = {"tipo": v, "nombre": "Tuco" if v == "perro" else "Chispa", "am": 30}; _mascota(); o.append(X.masc.nombre + " se queda con vos")
@@ -67,7 +68,7 @@ func paso(id: String) -> Variant: # la próxima charla de un personaje, si ya pu
 	var p: Dictionary = ps[e.paso]
 	return p if s.S.lvl >= p.lvl and s.S.day >= e.dia + p.gap and p.get("req", []).all(func(f): return flag(f)) else null
 func dia(primero := false) -> void: # empieza un día
-	amigos = []; charla = null; fuegos = []; X.gote = []; apagon = 0; golpes = null; cerrado = false; nocheT = -1; agenda = []; X.vida = minf(100, X.vida + 60)
+	amigos = []; charla = null; fuegos = []; X.gote = []; apagon = 0; golpes = null; cerrado = false; nocheT = -1; agenda = []; X.vida = minf(100, X.vida + 60); vi.dia(primero)
 	if primero: return
 	agendar(); _dia()
 func agendar() -> void:
@@ -77,10 +78,10 @@ func agendar() -> void:
 	if L >= 5 and X.pedF == null and azar() < .4: agenda.append([540 + azar() * 300, "bando"])
 	if L >= 6 and azar() < (.05 if fac("faro") >= 30 else .16): agenda.append([700 + azar() * 420, "apagon"])
 	if s.S.event and s.S.event.has("storm"): agenda.append([600 + azar() * 300, "pico"])
-	agenda = agenda.filter(func(e): return e[0] > s.S.t)
+	vi.agendar(agenda); agenda = agenda.filter(func(e): return e[0] > s.S.t)
 func _dia() -> void:
 	if flag("cayo"): gano() # quedó sin elegir quién se queda con el Cenit
-	elif flag("final") and X.fin == "": s.S.raidAt = 720; s.S.raidBoss = true
+	elif flag("final") and X.fin == "" and not flag("huyo"): s.S.raidAt = 720; s.S.raidBoss = true
 	if X.pedF:
 		X.pedF.d -= 1
 		if X.pedF.d <= 0: quiere(X.pedF.f, -6); s.emit("msg", E.FAC[X.pedF.f].name + " se cansaron de esperar su pedido"); X.pedF = null
@@ -88,11 +89,13 @@ func _dia() -> void:
 	if X.masc and azar() < .5 + X.masc.am / 250.0: var n := 2 + int(azar() * 5); X.chat += n; s.emit("msg", "%s trajo %d de chatarra" % [X.masc.nombre, n])
 func llega(que: String) -> void:
 	if que == "apagon": corta(); return
+	if que == "bestia": vi.llega_bestia(); return
 	if que == "pico": pico = 85; _bien = 0; s.emit("pico", true); return
 	if amigos.any(func(a): return a.get("np") == que): return
 	var sd := int(azar() * 900000); var a := {"id": s.nid(), "np": que, "seed": sd, "kind": "amigo", "x": -7.0 if azar() < .5 else 20.0, "z": 2.0, "ang": 0.0, "st": "in", "say": "", "habla": false, "t": 0.0, "lug": 0, "mov": false}
 	var usados := amigos.map(func(b): return b.lug); a.lug = [0, 1, 2].filter(func(i): return not usados.has(i)).front() if usados.size() < 3 else 0
 	if H.P.has(que): a.look = H.P[que].look; a.alto = H.P[que].alto; a.name = H.P[que].name
+	elif vi.nace(a, que): pass
 	elif que == "trueque": a.o = uno(E.OBJ.keys()); a.f = azar() < .42; a.name = uno(Datos.NAMES); a.ofrece = true; var p: Dictionary = uno(s.products().filter(func(q): return s.stockOf(q.id) + s.boxedOf(q.id) > 0) if s.products().any(func(q): return s.stockOf(q.id) + s.boxedOf(q.id) > 0) else s.products()); a.p = p.id; a.n = clampi(roundi(E.OBJ[a.o][1] * (.35 + azar() * .3) / s.market(p)), 2, 24); a.vio = 0.0; a.rega = false
 	elif que == "bando": a.fac = uno(E.FAC.keys()); a.name = E.FAC[a.fac].name; a.look = {"cuerpo": uno(["hombre", "mujer", "grande"]), "piel": "#bd8660", "ropa": E.FAC[a.fac].c, "pan": "#454e5c", "bota": "#2e2a26", "pelo": "#2a1c14", "barba": .4, "ojos": 0.0, "l": [[{"faro": "casco", "cara": "sombrero", "oxi": "craneo"}[a.fac], 7, E.FAC[a.fac].c if a.fac != "oxi" else "#ffffff"], ["mochila", 6]]}
 	elif que == "buho": a.name = "El Búho"; a.look = {"cuerpo": "hombre", "piel": "#d9a57e", "ropa": "#2e2a2e", "pan": "#26242a", "bota": "#1a1815", "pelo": "#1a1a1e", "barba": 1.0, "ojos": 1.0, "l": [["capucha", 7, "#2a262a"], ["bufanda", 8, "#4a2f4a"], ["mochila", 6]]}; a.of = _ofertas()
@@ -102,6 +105,7 @@ func _paso_amigo(a: Dictionary, dt: float) -> void:
 	if a.st == "in":
 		var p: Vector2 = s.near(ESPERA[a.lug].x, ESPERA[a.lug].y)
 		if s.go(a, p.x, p.y, 1.25, dt, .15): a.st = "espera"; a.t = 0; s.emit("espera", a)
+	elif a.st == "ronda": vi.ronda(a, dt)
 	elif a.st == "espera":
 		if yo != null and Vector2(yo.x - a.x, yo.y - a.z).length() < 5: a.ang = atan2(yo.x - a.x, yo.y - a.z)
 		a.saluda = a.t < 4 and charla == null
@@ -116,7 +120,8 @@ func hablar(v: Dictionary) -> void:
 	elif v.np == "trueque": _trueque(v)
 	elif v.np == "bando": _bando(v)
 	elif v.np == "buho": _buho(v)
-func _dice(v: Dictionary, t: String, ops := []) -> void: charla = {"v": v, "s": 0.0, "quien": v.name, "of": H.P[v.np].of if H.P.has(v.np) else {"trueque": "Viajero", "bando": "Mensajero", "buho": "Mercado negro", "fin": "Todo el barrio en la puerta"}[v.np], "t": t, "ops": ops if ops.size() else [["Hasta luego", chau.bind(v), true]]}; s.emit("charla")
+	else: vi.habla(v)
+func _dice(v: Dictionary, t: String, ops := []) -> void: charla = {"v": v, "s": 0.0, "quien": v.name, "of": H.P[v.np].of if H.P.has(v.np) else v.ofi if v.has("ofi") else {"trueque": "Viajero", "bando": "Mensajero", "buho": "Mercado negro", "fin": "Todo el barrio en la puerta"}[v.np], "t": t, "ops": ops if ops.size() else [["Hasta luego", chau.bind(v), true]]}; s.emit("charla")
 func chau(v: Dictionary) -> void: charla = null; v.st = "out"; v.ofrece = false; s.emit("charla")
 func despues() -> void: charla = null; s.emit("charla")
 func tengo(k: String) -> int:
@@ -235,7 +240,7 @@ func paga_iguala() -> void:
 
 # ---------- luz, noche y tormenta ----------
 func corta() -> void:
-	if apagon <= 0 and s.raid == null: apagon = 100; _g = 0; s.emit("apagon")
+	if apagon <= 0 and s.raid == null and vi.bes == null: apagon = 100; _g = 0; s.emit("apagon")
 func arranca(dt: float) -> void: # tirar de la soga del generador, cerca de la puerta
 	if apagon <= 0: return
 	if X.nafta < 1: s.emit("sin_nafta"); return
@@ -350,12 +355,12 @@ func come() -> void: # un cliente que pasa se tienta
 # ---------- taller y barrio ----------
 func puede(e: Array) -> bool: return X.chat >= e[3] * (1 + .5 * (nivel(e[0]) if e[5] < 6 and e[0] != "minas" else 0)) and s.S.money >= e[4] * 100
 func chatarra(e: Array) -> int: return roundi(e[3] * (1 + .5 * (nivel(e[0]) if e[5] < 6 and e[0] != "minas" else 0)))
-func tope(e: Array) -> bool: return (X[e[0]] >= e[5] if e[0] in ["vendas", "nafta"] else (X.minas.size() >= e[5] if e[0] == "minas" else nivel(e[0]) >= e[5]))
+func tope(e: Array) -> bool: return (X[e[0]] >= e[5] if e[0] in ["vendas", "nafta", "yodo"] else (X.minas.size() >= e[5] if e[0] == "minas" else nivel(e[0]) >= e[5]))
 func fabrica(e: Array) -> bool:
 	if tope(e) or not puede(e): return false
 	X.chat -= chatarra(e); s.pay(e[4] * 100, "varios"); _fabrica(e[0]); s.gain(10); s.emit("taller", e[1]); return true
 func _fabrica(k: String) -> void:
-	if k in ["vendas", "nafta"]: X[k] += 1; return
+	if k in ["vendas", "nafta", "yodo"]: X[k] += 1; return
 	if k == "minas": X.minas.append([-4.5, 18.5, -2.5, 16.0][X.minas.size() % 4]); return
 	X.tal[k] = nivel(k) + 1
 	if k in E.ARMAS and not X.armas.has(k): X.armas.append(k); X.arma = k
@@ -410,7 +415,7 @@ func apaga(q: Dictionary, a: float) -> void:
 	if q.s <= 0: s.sacar(fuegos, q); s.gain(6); s.stat("fuegos")
 func golpea(n: float) -> void: # le pegan al jugador
 	if yo == null or X.vida <= 0: return
-	X.vida = maxf(0, X.vida - n); s.emit("dolor", n)
+	n *= vi.k_dano(); X.vida = maxf(0, X.vida - n); s.emit("dolor", n)
 	if X.vida <= 0: s.emit("cae")
 func venda() -> bool:
 	if X.vendas < 1 or X.vida >= 100: return false
@@ -447,6 +452,7 @@ func _anda_mascota(dt: float) -> void:
 # ---------- paso ----------
 func tick(dt: float) -> void:
 	if charla: charla.s += dt
+	vi.tick(dt)
 	if s.S.phase == "open" and agenda.size() and s.raid == null:
 		for e in agenda.duplicate():
 			if s.S.t >= e[0]: agenda.erase(e); llega(e[1])

@@ -51,7 +51,8 @@ func emit(k: String, d: Variant = null) -> void: ev.append([k, d])
 func stat(k: String, n := 1) -> void: S.st[k] = S.st.get(k, 0) + n; S.today[k] = S.today.get(k, 0) + n
 func dim() -> Vector2i: return Datos.size(S.exp)
 func ambience() -> int: return amb
-func products() -> Array: return Datos.PROD.filter(func(p): return S.lic.has(p.lic))
+func products() -> Array: return Datos.PROD.filter(func(p): return S.lic.has(p.lic) or (pa and pa.vi and pa.vi.vende(p)))
+func fuera_de(f: Dictionary) -> bool: return f.st == "down" or f.kind == "bug" # no cuenta como asaltante
 func upg(k: String) -> int: return S.upg.get(k, 0)
 func regs() -> Array: return S.furn.filter(func(f): return Datos.FURN[f.k].get("reg", false))
 func auto(r: Dictionary) -> bool: return Datos.FURN[r.k].get("auto", false)
@@ -291,13 +292,13 @@ func cuantos(role: String) -> int: return S.staff.filter(func(s): return s.role 
 func hire(role: String) -> bool:
 	var r: Dictionary = Datos.ROLES[role]
 	if S.lvl < r.lvl or S.money < r.hire or cuantos(role) >= r.max: return false
-	pay(r.hire, "personal"); var s := {"id": nid(), "role": role, "name": Datos.NAMES[_rng.randi() % Datos.NAMES.size()], "lvl": 1, "x": 4.0, "z": 1.5, "ang": 0.0, "seed": _rng.randi() % 1000000, "f": null}; S.staff.append(s); emit("hire", s); return true
+	pay(r.hire, "personal"); var s := {"id": nid(), "role": role, "name": Datos.NAMES[_rng.randi() % Datos.NAMES.size()], "lvl": 1, "x": 4.0, "z": 1.5, "ang": 0.0, "seed": _rng.randi() % 1000000, "f": null}; pa.vi.nace_empleado(s); S.staff.append(s); emit("hire", s); return true
 func train(s: Dictionary) -> bool:
 	var c := trainCost(s)
 	if s.lvl >= 5 or S.money < c: return false
 	pay(c, "personal"); s.lvl += 1; emit("cash"); return true
 func trainCost(s: Dictionary) -> int: return roundi(Datos.ROLES[s.role].hire * .7 * s.lvl)
-func wage(s: Dictionary) -> int: return roundi(Datos.ROLES[s.role].wage * (1 + .25 * (s.lvl - 1)))
+func wage(s: Dictionary) -> int: return roundi(Datos.ROLES[s.role].wage * (1 + .25 * (s.lvl - 1)) * (pa.vi.k_sueldo(s) if pa and pa.vi else 1.0))
 func fire(s: Dictionary) -> void: release(s); sacar(S.staff, s)
 func debe(i: int) -> Variant:
 	for l in S.loans:
@@ -395,6 +396,7 @@ func newDay(first := false) -> void:
 	if not first:
 		for p in Datos.PROD: S.mk[p.id] = clampf(S.mk[p.id] + (rnd() - .5) * .16 + (1 - S.mk[p.id]) * .12, .78, 1.28)
 	var es := Datos.EVENTS.filter(func(e): return e.lvl <= S.lvl); S.event = es[_rng.randi() % es.size()] if es.size() and rnd() < .42 else null
+	if not first and pa.vi.fecha(): S.event = Datos.Extra.FECHAS[pa.vi.fecha()].merged({"lvl": 1})
 	S.orders = []
 	if S.furn.any(func(f): return Datos.FURN[f.k].has("online")):
 		for i in 1 + floori(rnd() * (1 + S.lvl / 14.0)): newOrder()
@@ -421,13 +423,13 @@ func bills() -> Dictionary:
 	for l in S.loans: cu += l.q
 	return {"alquiler": q.x * q.y * 22 + (Datos.DEPO[S.dep - 1].d * 90 if S.dep else 0), "luz": roundi(400 + pw * (1 - .12 * upg("energia")) * (1 - sv) * pa.k_luz()), "sueldos": su, "cuotas": cu}
 func endDay() -> Variant:
-	if S.phase != "closed" or raid != null or pa.golpes != null: return null
+	if S.phase != "closed" or raid != null or pa.golpes != null or pa.vi.agu != null: return null
 	var b := bills(); var t: Dictionary = S.today; var ex := 0
 	for k in b: pay(b[k], k); ex += b[k]
 	for l in S.loans: l.left -= 1
 	S.loans = S.loans.filter(func(l): return l.left > 0); happy(-S.orders.size())
 	var g := func(k): return t.get(k, 0)
-	var r := {"day": S.day, "rev": g.call("rev"), "cogs": g.call("cogs"), "exp": ex, "net": g.call("rev") - g.call("cogs") - ex, "cust": g.call("cust"), "units": g.call("units"), "lost": g.call("lost"), "pricey": g.call("pricey"), "missing": g.call("missing"), "bills": b, "rep": roundi(S.rep), "help": false}
+	var r := {"day": S.day, "rev": g.call("rev"), "cogs": g.call("cogs"), "exp": ex, "net": g.call("rev") - g.call("cogs") - ex, "cust": g.call("cust"), "units": g.call("units"), "lost": g.call("lost"), "pricey": g.call("pricey"), "missing": g.call("missing"), "bills": b, "rep": roundi(S.rep), "help": false, "sueno": S.lvl >= 4 and S.day - int(pa.X.sueD) >= 5 and rnd() < .3}
 	if (S.money < 0 and r.net < 0) or (S.money < 4000 and S.boxes.is_empty() and not S.furn.any(func(f): return f.get("slots", []).any(func(q): return q.n))): # red de seguridad
 		r.help = true; S.money = 30000; happy(-8); var e := []
 		for i in S.staff.size():
@@ -446,7 +448,7 @@ func rate() -> float:
 	return (24 + S.lvl * 2.1 + v.size() * .6) * (.45 + S.rep / 95.0) * (1 + .06 * upg("publicidad")) * (S.event.get("all", 1) if S.event else 1) * (1 + ambience() / 400.0) * curve * pa.k_gente() / DAY
 func spawn() -> Dictionary:
 	var ps := products(); var w := []; var tw := 0.0; var list := []
-	for p in ps: var v: float = (S.event.m.get(p.lic, 1) if S.event else 1) * (1.3 if p.keep == "fresco" else 1.0) / (1 + p.cost / 900.0); w.append(v); tw += v
+	for p in ps: var v: float = (S.event.m.get(p.lic, 1) if S.event else 1) * (1.3 if p.keep == "fresco" else 1.0) * pa.vi.k_prod(p) / (1 + p.cost / 900.0); w.append(v); tw += v
 	for i in 1 + floori(rnd() * minf(7.5, 2.7 + S.lvl / 9.0) * (1 + .06 * upg("fidelidad"))):
 		var q := rnd() * tw; var j := 0
 		while j < ps.size() - 1:
@@ -457,7 +459,7 @@ func spawn() -> Dictionary:
 		if not list.any(func(l): return l.p == p.id): list.append({"p": p.id, "n": 1 + floori(rnd() * rnd() * (6.0 if p.cost < 60 else 3.8 + S.lvl / 40.0))})
 	var c := {"id": nid(), "seed": _rng.randi() % 1000000, "x": -7.0 if rnd() < .5 else 21.0, "z": 1.6 + rnd() * 1.6, "ang": 0.0, "st": "in", "list": list, "cart": [], "w": 0.0, "sp": 1.05 + rnd() * .4, "thief": S.lvl >= 9 and rnd() < .035 * (1 - .15 * upg("alarma")), "mood": 0, "f": null, "k": 0, "reg": null, "warn": false, "say": "", "sayT": 0.0, "took": false, "fear": false, "mov": false, "alarm": false, "gone": false, "bag": false}
 	cust.append(c); return c
-func say(c: Dictionary, t: String) -> void: c.say = t; c.sayT = 3.5
+func say(c: Dictionary, t: String) -> void: c.say = t; c.sayT = 3.5; emit("dice", c)
 func find(id: String, c: Dictionary) -> Variant:
 	var best = null; var bd := 1e9
 	for f in S.furn:
@@ -574,13 +576,13 @@ func startRaid(cuantos_ := 0) -> void:
 	if raid.boss: raid.j = "patrona" if pa.flag("final") and not pa.flag("cayo") else ["caldera", "mecha", "martillo", "enjambre"][int(pa.X.jefe) % 4]
 	S.raidBoss = false; pa.charla = null; emit("raid", raid)
 func addFoe(kind: String) -> Dictionary:
-	var bug := kind == "bug"; var q := dim(); var p := near(1 + rnd() * (q.x - 2), -2 - rnd() * (q.y - 3)) if bug else Vector2(-7.0 if rnd() < .5 else 21.0, 1.6 + rnd() * 1.4); var hp: float = 1 if bug else ((14 + S.lvl / 2) * (1.8 if raid and raid.j == "patrona" else 1.0) if kind == "boss" else 3 + S.lvl / 12)
+	var bug := kind == "bug"; var q := dim(); var p := near(1 + rnd() * (q.x - 2), -2 - rnd() * (q.y - 3)) if bug else Vector2(-7.0 if rnd() < .5 else 21.0, 1.6 + rnd() * 1.4); var hp: float = 1 if bug else ((14 + S.lvl / 2) * (1.8 if raid and raid.j == "patrona" else 1.0) if kind == "boss" else 3 + S.lvl / 12) * (1.0 if bug else pa.vi.k_hp())
 	var f := {"id": nid(), "seed": _rng.randi() % 1000000, "kind": kind, "x": p.x, "z": p.y, "ang": 0.0, "hp": hp, "max": hp, "st": "come", "loot": [], "t": 0.0, "f": null, "k": 0, "hurt": 0.0, "gone": false, "work": false, "mov": false, "to": null, "cut": 0, "pz": {}, "caida": 0.0, "hunde": 0.0, "golpe": 0.0}; foes.append(f)
 	if kind == "boss": f.j = raid.j if raid else "caldera"; f._e = 4.0; f.aim = f.j == "patrona"
 	return f
 const PARTE := {"cabeza": [2.4, .8, 0], "torso": [1.0, 9.0, -1], "brazoL": [.8, .42, 1], "brazoR": [.8, .42, 2], "piernaL": [.85, .5, 3], "piernaR": [.85, .5, 4], "anteL": [.7, .34, 5], "anteR": [.7, .34, 6], "canillaL": [.7, .4, 7], "canillaR": [.7, .4, 8]} # daño que pasa al cuerpo, aguante de la parte, bit en "cut"
 func hit(f: Dictionary, dmg := 1.0, parte := "torso", de := Vector3.ZERO, filo := false) -> bool: # filo: escopeta, machete y explosiones arrancan partes
-	if f.st == "down" or f.gone: return false
+	if f.st == "down" or f.gone or f.has("_inm"): return false
 	var bug: bool = f.kind == "bug"; var boss: bool = f.kind == "boss"; var j: String = f.get("j", ""); var P: Array = PARTE[parte]; var cut: int = f.get("cut", 0); f._de = de
 	if j == "patrona" and not cut & 34 and parte in ["torso", "cabeza"] and rnd() < .88: f.hurt = .1; emit("escudo", f); return true
 	if j == "caldera": dmg *= .4 if parte == "torso" else (1.7 if "ierna" in parte or "canilla" in parte else 1.0)
@@ -591,14 +593,18 @@ func hit(f: Dictionary, dmg := 1.0, parte := "torso", de := Vector3.ZERO, filo :
 		if f.pz[parte] >= f.max * P[1] * (.55 if boss else 1.0) or (f.hp <= 0 and filo and rnd() < .8): _corta(f, P[2])
 	if f.hp <= 0 and filo and not bug and rnd() < .4: _corta(f, _rng.randi() % 9 if rnd() < .7 else 0)
 	emit("hit", f)
-	if f.hp > 0: return true
+	if j == "patrona" and f.hp <= 0 and not f.has("exp"): # en la vereda no cae: se escapa herida a su súper
+		f.hp = 1.0; f._inm = 1; f.st = "run"; f.work = false; f.aim = false; f.erase("cojo"); raid.huyo = true; emit("huye", f); return true
+	if f.hp > 0:
+		if pa.vi.puede_rendirse(f): pa.vi.rinde(f)
+		return true
 	f.st = "down"; f.t = 3.0 if bug else 11.0; f.work = false; f.aim = false; restock(f.get("loot", [])); f.loot = []; stat("bugs" if bug else "caught"); gain(3 if bug else (120 + S.lvl * 4 if boss else 14))
 	if not bug: earn(12000 + S.lvl * 900 if boss else 400 + S.lvl * 40, false); pa.X.chat += 25 + S.lvl if boss else 1 + int(rnd() * 3)
 	if not bug and gore and not f.has("exp") and f.z < 0 and S.dirt.size() < 14: S.dirt.append({"id": nid(), "x": f.x + rnd() * .5 - .25, "z": f.z + rnd() * .5 - .25, "s": 1.0, "k": "sangre"})
 	if boss:
 		stat("jefes"); pa.X.jefe += 1
 		if not pa.X.trof.has(j): pa.X.trof.append(j)
-		if j == "patrona": raid.fin = true
+		if j == "patrona" and raid: raid.fin = true
 	emit("down", f); return true
 func _corta(f: Dictionary, i: int) -> void:
 	f.cut = f.get("cut", 0) | (1 << i); stat("cortes"); emit("corte", f)
@@ -626,7 +632,7 @@ func cae(f: Dictionary, dt: float) -> bool: # el cuerpo queda un rato y se hunde
 	if f.t < 1.4: f.hunde = f.get("hunde", 0.0) + dt * .28
 	return true
 func _pega(f: Dictionary, dt: float) -> bool: # si el jugador está a mano, le pega
-	if pa.yo == null or f.st == "run" or f.kind == "bug": return false
+	if pa.yo == null or f.st == "run" or f.kind == "bug" or not pa.vi.aca: return false
 	f.golpe = maxf(0, f.get("golpe", 0.0) - dt * 2.5); f._cp = f.get("_cp", 0.0) - dt
 	if Vector2(pa.yo.x - f.x, pa.yo.y - f.z).length() > (1.5 if f.kind == "boss" else 1.15): return false
 	f.mov = false; f.ang = atan2(pa.yo.x - f.x, pa.yo.y - f.z)
@@ -634,7 +640,7 @@ func _pega(f: Dictionary, dt: float) -> bool: # si el jugador está a mano, le p
 	return true
 func stepFoe(f: Dictionary, dt: float) -> void:
 	f.t -= dt; f.hurt = maxf(0, f.hurt - dt); var q := dim()
-	if cae(f, dt): return
+	if cae(f, dt) or f.has("_ag"): return
 	if f.kind == "bug":
 		if f.to == null or go(f, f.to.x, f.to.y, 1.5, dt, .1): f.to = near(1 + rnd() * (q.x - 2), -1 - rnd() * (q.y - 2))
 		happy(-dt * .003); return
@@ -649,7 +655,7 @@ func stepFoe(f: Dictionary, dt: float) -> void:
 			var r := rot(regs()[0], .35, .9); var p := near(r.x, r.y)
 			if not go(f, p.x, p.y, v, dt, .3): f.t = 3.0; return
 			if f.t <= 0:
-				var c := roundi(maxi(0, S.money) * .06); pay(c, "asaltos"); f.st = "run"; emit("robbed", c)
+				var c := roundi(maxi(0, S.money) * (.06 if not raid or not raid.has("agu") else 0.0)); pay(c, "asaltos"); f.st = "run"; emit("robbed", c)
 				if raid: raid.lost += c
 			return
 		if not f.f or ix(S.furn, f.f) < 0:
@@ -669,6 +675,9 @@ func stepFoe(f: Dictionary, dt: float) -> void:
 			f.st = "run"; f.work = false
 	elif go(f, -7.4 if f.seed % 2 else 22.0, 2, v * 1.15, dt, .5):
 		f.gone = true
+		if raid and raid.has("agu"): # en el modo aguante no se pierde mercadería
+			if f.loot.size(): raid.lost = 1
+			restock(f.loot); return
 		for l in f.loot:
 			var c: int = l.n * Datos.BY[l.p].cost; stat("stolen", c)
 			if raid: raid.lost += c
@@ -691,8 +700,10 @@ func stepFoes(dt: float) -> void:
 		g._aim = atan2(o.x - g.x, o.z - g.z) if o else null; g._cd = g.get("_cd", 0.0) - dt
 		if o and g._cd <= 0: g._cd = 1.5; emit("shot", {"a": Vector3(g.x, 1.15, g.z), "b": Vector3(o.x, 1.1, o.z)}); hit(o, 1.0, uno_(), Vector3(o.x - g.x, 0, o.z - g.z).normalized())
 	if not raid.left and not foes.any(func(f): return f.kind != "bug" and f.st != "down"):
-		var lost: int = raid.lost; var fin: bool = raid.has("fin"); var pat: bool = raid.j == "patrona"; raid = null; pa.fuegos = []
-		if fin: pa.gano()
+		var lost: int = raid.lost; var fin: bool = raid.has("fin"); var pat: bool = raid.j == "patrona"; var huyo: bool = raid.has("huyo"); var ag: bool = raid.has("agu"); raid = null; pa.fuegos = []
+		if ag: pa.vi.ola_fin(lost > 0); return
+		if huyo: pa.X.flags.huyo = S.day; emit("persigue")
+		elif fin: pa.gano()
 		elif pat: pa.perdio()
 		if not lost: stat("raids"); happy(3); gain(30 + S.lvl * 4)
 		else: happy(-1.5)
@@ -734,7 +745,7 @@ func finish(r: Dictionary) -> void:
 	for q in r._items: S.today.cogs = S.today.get("cogs", 0) + cost(Datos.BY[q.p])
 	earn(t); stat("units", n); stat("cust"); gain(2 + n + t / 400); happy(0.0 if c.mood < -1 else (.05 if c.w > 90 else .28))
 	if c.mood >= 0 and rnd() < .16: say(c, ["¡Gracias!", "¡Qué buen súper!", "Vuelvo mañana", "¡Todo fresquito!"][c.seed % 4])
-	c.st = "out"; c.bag = true; sacar(r._q, c); r.erase("_c"); r.erase("_items"); r.erase("_pay"); r._phase = "idle"; emit("sold", {"r": r, "t": t}); checkGoals()
+	c.st = "out"; c.bag = true; sacar(r._q, c); r.erase("_c"); r.erase("_items"); r.erase("_pay"); r._phase = "idle"; emit("sold", {"r": r, "t": t, "c": c}); pa.vi.opina(c); checkGoals()
 func autoCash(r: Dictionary, dt: float, speed: float) -> void:
 	if not r.get("_c"): return
 	r._t = r.get("_t", 0.0) + dt
@@ -791,6 +802,14 @@ func rackLibre() -> Variant:
 	return null
 func stepStaff(s: Dictionary, dt: float) -> void:
 	var v: float = 1.15 + s.lvl * .1 + (.08 * upg("logistica") if s.role == "repositor" else 0.0); s.mov = false
+	if s.get("suc", false): return # atiende la sucursal
+	v *= pa.vi.vel(s)
+	if raid and s.role != "guardia" and s.get("ras") == "valiente" and s.her <= 0:
+		for f in foes:
+			if not fuera_de(f) and f.z < 1 and f.st != "run":
+				s._cd = s.get("_cd", 0.0) - dt; s.work = true
+				if go(s, f.x, f.z, v * 1.6, dt, .8) and s._cd <= 0: s._cd = 1.1; hit(f, .7, uno_(), Vector3(f.x - s.x, 0, f.z - s.z).normalized())
+				return
 	match s.role:
 		"cajero":
 			var f = furn(s.get("f")) if s.get("f") != null else null

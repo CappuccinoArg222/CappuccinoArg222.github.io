@@ -14,7 +14,7 @@ func _initialize() -> void:
 	for p in Datos.PROD:
 		for f in Datos.FURN.values():
 			if f.get("keep") == p.keep: ok(Datos.layout(p, f.slots[0])[3] >= 2, p.id); break
-	reglas(); asalto(false); asalto(true); cortes(); patrona(); paramo(); trueque(); casa(); noches(); viajes(); viejas()
+	reglas(); asalto(false); asalto(true); cortes(); patrona(); paramo(); trueque(); casa(); noches(); viajes(); viejas(); vida()
 	var larga := OS.get_cmdline_user_args().has("campana"); campana(7, 260 if larga else 12, larga)
 	print("Todo bien" if not mal else "%d fallas" % mal); quit(1 if mal else 0)
 
@@ -62,13 +62,15 @@ func cortes() -> void: # desmembrar cambia la pelea
 	s.hit(a, 21, "brazoR", Vector3.RIGHT, true); ok(a.cut & 4 and a.st == "run", "sin el brazo del arma, huye"); var b := s.addFoe("raider"); b.hp = 6.0; b.max = 6.0; s.hit(b, 9, "cabeza", Vector3.RIGHT, true); ok(b.st == "down" and b.cut & 1, "decapita")
 	s.raid.j = "patrona"; var p := s.addFoe("boss"); var h: float = p.hp
 	for i in 20: s.hit(p, 1)
-	ok(p.hp > h * .7 and p.st != "down", "el escudo de La Patrona frena los tiros"); s.hit(p, 40, "brazoL", Vector3.RIGHT, true); ok(p.st == "down" or p.cut & 2, "sin brazo no hay escudo"); s.hit(p, 99); ok(p.st == "down", "cae La Patrona")
+	ok(p.hp > h * .7 and p.st != "down", "el escudo de La Patrona frena los tiros"); s.hit(p, 40, "brazoL", Vector3.RIGHT, true); ok(p.st == "run" or p.cut & 2, "sin brazo no hay escudo"); s.hit(p, 99); ok(p.st == "run" and s.raid.has("huyo"), "La Patrona escapa herida")
 	for f in s.foes: s.hit(f, 99)
 	for i in 100: s.tick(.05)
 	s.raid.left = 0
 	s.raid.boss = false
 	for f in s.foes: s.hit(f, 99)
-	s.tick(.05); ok(s.raid == null and s.foes.size() > 0, "el asalto termina con los cuerpos todavía en el piso")
+	for i in 600:
+		if s.raid: s.tick(.05)
+	ok(s.raid == null and s.pa.flag("huyo") and s.pa.X.fin == "", "hay que ir a buscarla al Cenit"); s.S.lvl = 30; cenit(s)
 	ok(s.pa.charla != null and s.pa.charla.ops.size() == 4, "final de la historia"); s.pa.despues(); s.S.phase = "closed"; s.endDay(); ok(s.pa.charla != null and s.S.raidAt != 720, "si no eligió, se lo vuelve a preguntar"); s.pa.charla.ops[3][1].call(); ok(s.pa.X.fin == "barrio", "elige el final")
 	for j in ["caldera", "martillo", "mecha", "enjambre"]:
 		s = Sim.new(null, 4); llenar(s); s.S.lvl = 15; s.open(); s.S.raidBoss = true; s.pa.X.jefe = ["caldera", "mecha", "martillo", "enjambre"].find(j); s.pa._fabrica("barr"); s.pa._fabrica("puas"); s.pa._fabrica("minas"); s.pa._fabrica("cerco"); s.startRaid(); ok(s.raid.j == j, "jefe " + j); var n := 0; var cosas := {}
@@ -79,6 +81,8 @@ func cortes() -> void: # desmembrar cambia la pelea
 			if n % 60 == 0: pega(s)
 			s.ev.clear()
 		ok(s.raid == null and cosas.has("barr") and cosas.has("mina") and cosas.has({"mecha": "molotov", "enjambre": "cria"}.get(j, "barr")), "%s usa lo suyo y las trampas andan: %s" % [j, cosas.keys()])
+func cenit(s: Sim) -> void: # entrar a su súper y terminar la pelea
+	var v := Viaje.new(s, "cenit"); ok(v.jefe != null and v.jefe.j == "patrona", "La Patrona espera adentro"); s.hit(v.jefe, 999, "brazoL", Vector3.RIGHT, true); s.hit(v.jefe, 9999, "piernaL"); ok(v.jefe.st == "down", "cae La Patrona"); v.volver(true)
 func patrona() -> void: # si gana ella, no vuelve todos los días
 	var s := Sim.new(null, 9); llenar(s); s.S.lvl = 33; s.pa.X.flags.final = 1; s.pa.X.np.quiroga = {"paso": 3, "dia": 1}; s.open(); s.S.raidBoss = true; s.startRaid(); ok(s.raid.j == "patrona", "viene La Patrona"); var n := 0
 	while s.raid and n < 9000: n += 1; s.tick(.05)
@@ -175,6 +179,56 @@ func viajes() -> void: # lugares al azar: siempre se puede llegar a todo
 			var r := v.volver(i % 2 == 0); ok(s.pa.X.obj[L] == 1 and s.S.boxes.size() + s.pa.X.mios.size() > 0, "trae el botín"); s.guardar()
 			if i == 24: print("%s: %d módulos, %d cofres, %d enemigos, vida %d" % [L, v.mods.size(), v.cofres.size(), v.foes.size(), s.pa.X.vida])
 	var s := Sim.new(null, 1); Viaje.new(s, "refugio")
+func vida() -> void: # la segunda tanda de reglas
+	var s := Sim.new(null, 4); llenar(s); s.S.lvl = 30; s.S.money = 1 << 32; var p = s.pa; var vi = p.vi; var X: Dictionary = p.X
+	for q in ["regateo", "raro", "mutante", "inspectora", "liberado"]: # cada visita con cada respuesta
+		for o in 5:
+			p.amigos = []; p.llega(q); var a: Dictionary = p.amigos[0]
+			if a.has("p"): s.dropBox(a.p, 60)
+			charlar(s, a, o)
+			if a.has("ruta"):
+				a.st = "ronda"
+				for i in 4000:
+					if a.st == "ronda": s.nuevos = 0; p._paso_amigo(a, .05)
+				ok(a.st == "espera" and p.charla != null, "la inspectora termina la ronda"); p.despues()
+			s.S.boxes = []
+	ok(X.flags.has("musgo_n"), "presentó al mutante"); s.open()
+	for i in 3: # prisioneros
+		s.startRaid(1); s.raid.left = 0; var f := s.addFoe("raider"); f.st = "come"; vi.rinde(f); ok(p.amigos[-1].np == "preso" and not s.foes.has(f), "se rinde"); var n: int = s.S.staff.size(); var v: Dictionary = p.amigos[-1]; p.hablar(v); p.charla.ops[i][1].call(); p.despues(); ok(X.pres.size() == 1 if i == 0 else (s.S.staff.size() == n + 1 if i == 2 else true), "destino del prisionero %d" % i); s.raid = null; s.foes = []
+	s.S.money = 1 << 32; ok(vi.crear({"tipo": 1, "a": 1, "b": 2, "col": 0, "sab": vi.ideal()[0], "pic": vi.ideal()[1], "bri": vi.ideal()[2], "cal": 2}) and vi.gusto() > .95 and s.products().any(func(q): return q.id == "marca") and s.boxedOf("marca") > 0, "marca propia"); X.marca.sab = (vi.ideal()[0] + 3) % 5; ok(vi.gusto() < .6, "la receta importa")
+	for i in 5: vi.radia(120); ok(X.mut.size() == i + 1, "muta")
+	X.yodo = 9; ok(vi.desmuta("ojos") and X.mut.size() == 4 and vi.k_gente() < 1, "se cura una mutación")
+	for k in E.FECHAS: # fechas: llega el producto, se vende y al final se liquida
+		s.S.day = E.FECHAS[k].desde - 1; s.S.phase = "closed"; s.raid = null; p.golpes = null; s.endDay(); ok(vi.fecha() == k and s.boxedOf("fecha") == 12 and s.S.event.t == E.FECHAS[k].t, "fecha " + k); s.S.day = E.FECHAS[k].hasta; s.S.phase = "closed"; s.raid = null; p.golpes = null; s.endDay(); ok(vi.fecha() == "" and s.boxedOf("fecha") == 0, "termina " + k)
+	s.S.phase = "closed"; s.raid = null; p.golpes = null; s.foes = []; ok(vi.puede_aguante() == "", "se puede aguantar"); vi.aguanta(); var g := 0; var robado: int = s.stockOf("arroz") + s.stockOf("yerba")
+	while vi.agu and g < 40000:
+		g += 1; s.tick(.05)
+		if g % 6 == 0 and vi.agu and vi.agu.ola < 5: pega(s)
+	ok(vi.agu == null and X.agu >= 4 and s.raid == null, "modo aguante: récord %d" % X.agu); ok(s.stockOf("arroz") + s.stockOf("yerba") >= robado - 12, "en el modo aguante no se pierde mercadería")
+	vi.llega_bestia(); var b: Dictionary = vi.bes; p.apagon = 99.0; g = 0
+	while vi.bes and g < 4000: g += 1; vi.tick(.05); ok(not vi.bes or vi.bes.st == "pasa", "a oscuras y en silencio, la bestia pasa de largo")
+	p.apagon = 0; vi.llega_bestia(); b = vi.bes; g = 0
+	while vi.bes and vi.bes.st != "ataca" and g < 4000: g += 1; vi.tick(.05)
+	ok(b.st == "ataca", "con las luces prendidas, ataca")
+	for i in 90: vi.hiere(5)
+	ok(b.st == "cae" and s.S.st.bestias == 1, "se la puede derribar"); X.exp.subte = 4; vi.abre_sucursal("subte"); vi.encarga(s.S.staff[0].id); vi.surte(50000); s.S.phase = "closed"; s.raid = null; p.golpes = null; vi.bes = null; s.endDay(); ok(X.suc != null and X.suc.ay > 0, "vende la sucursal")
+	for i in vi.NENE.size(): X.airD = -1; s.S.day = 60 + i; vi.radio(); p.charla.ops[2][1].call(); p.charla.ops[i % 2][1].call(); p.despues()
+	X.airD = 0; vi._aviso(); p.charla.ops[0][1].call(); ok(X.aviso != null, "aviso en la radio")
+	for i in 4: # el sótano se descubre de a un piso
+		var v := Viaje.new(s, "sotano"); v.yo = Vector2(1.5, 1.5)
+		for c in v.cofres: v.abre(c, 9)
+		v.volver(true)
+	ok(X.sot == 3 and p.flag("reactor"), "se descubre el refugio de abajo")
+	for k in ["feria", "sucursal", "pesadilla"]:
+		var v := Viaje.new(s, k); v.yo = Vector2(1.5, 1.2)
+		for i in 200: v.tick(.1)
+		ok(v.libre(1.6, 1.2) and v.piezas.size() > 3, k)
+		if k == "pesadilla": ok(v.camino(Vector2(1.5, 1.5), Vector2(1.5, -18.6)).size() > 30 and v.foes.size() >= 2, "se llega al teléfono")
+	var v := Viaje.new(s, "deposito"); var f: Dictionary = v._enemigo("raider", 1.6, 1.6); v.foes = [f]; f.x = 1.6; f.z = 1.6; f.ang = 0.0; f.tira = false; v.yo = Vector2(1.6, .4); ok(v.espalda(f), "lo agarra de espaldas"); v.yo = Vector2(1.6, 2.6); ok(not v.espalda(f), "de frente no"); ok(v.distrae(Vector2(1.6, .3)) == 1, "la botella lo distrae"); f.st = "caza"; f.sv = 0; v.yo = Vector2(50, 50)
+	for i in 200: v.tick(.05)
+	ok(f.st == "vaga", "si te escondés te pierde de vista"); s.S.staff[0].her = 0; v.yo = Vector2(1.6, 1.6); v.suma(s.S.staff[0]); f.hp = 2.0; f.st = "caza"; f.x = 1.6; f.z = .8
+	for i in 200: v.tick(.05)
+	ok(f.st == "down" or v.aliados[0].hp < 13, "el compañero pelea"); X.dif = 2; var antes: float = X.vida; p.yo = Vector2(4, -4); X.vida = 100.0; X.mut = []; p.golpea(10); ok(absf(X.vida - 83) < .1, "el páramo brutal pega más fuerte"); v = Viaje.new(s, "farmacia"); v.mochila = [{"o": "reloj"}]; ok(v.volver(false).n == 0, "y al caer se pierde todo"); ok(vi.hereda().plus == 1, "partida nueva plus"); bytes_to_var(var_to_bytes(s.guardar()))
 func viejas() -> void: # una partida guardada por la versión anterior sigue abriendo
 	var s := Sim.new(null, 3)
 	var g: Dictionary = s.guardar()
@@ -220,6 +274,7 @@ func campana(semilla: int, dias: int, larga: bool) -> void:
 			var v := Viaje.new(s, ["farmacia", "subte", "deposito"][(S.day / 3) % (1 + int(S.lvl >= 9) + int(S.lvl >= 16))])
 			for c in v.cofres: v.abre(c, 9)
 			v.volver(true)
+		if s.pa.flag("huyo") and s.pa.X.fin == "" and S.lvl >= 24: cenit(s)
 		if s.pa.X.pedF: s.pa.entrega()
 		if S.day % 10 == 1: print("día %d: nivel %d, %d lic, %d ampl, %d muebles, %d empl, caja %s, neto %s, %d cli, perdidos %d, faltan %d, rep %d, %.1f h" % [S.day - 1, S.lvl, S.lic.size(), S.exp, S.furn.size(), S.staff.size() - 2, Datos.pesoK(S.money), Datos.pesoK(r.net), r.cust, r.lost, r.missing, r.rep, sec / 3600])
 	print("%d días en %.1f s; el paso más lento tardó %.1f ms" % [S.day - 1, (Time.get_ticks_msec() - t0) / 1000.0, peor / 1000.0])
