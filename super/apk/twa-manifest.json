@@ -1,0 +1,28 @@
+{
+  "packageId": "io.github.cappuccinoarg222.superbarrio",
+  "host": "cappuccinoarg222.github.io",
+  "name": "Súper Barrio VR",
+  "launcherName": "Súper Barrio",
+  "display": "standalone",
+  "themeColor": "#2A1F14",
+  "navigationColor": "#2A1F14",
+  "backgroundColor": "#2A1F14",
+  "enableNotifications": false,
+  "startUrl": "/super/?app=1",
+  "iconUrl": "http://localhost:8000/super/icon.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "android"
+  },
+  "appVersionName": "1",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "fallbackType": "customtabs",
+  "features": {},
+  "isMetaQuest": true,
+  "horizonOSAppMode": "immersive",
+  "minSdkVersion": 29,
+  "orientation": "default",
+  "fingerprints": []
+}
