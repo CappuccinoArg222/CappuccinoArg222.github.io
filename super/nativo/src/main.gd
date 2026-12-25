@@ -67,7 +67,8 @@ func _armar() -> void:
 	robot = Robot.abrir(); red = Red.new(self); acc = Accion.new(self); moch = Moch.new(self); deco.cargar(); mundo.etiquetar(self); snd.tema(sim.pa.X.tema)
 	for _i in 4: flot.append([Label3D.new(), 0.0])
 	for l in [aviso] + flot.map(func(f): return f[0]): l.font = mundo.fuente; l.font_size = 60; l.pixel_size = .0011; l.outline_size = 26; l.outline_modulate = Color("#2a1f14"); l.modulate = Color("#ffcf7a"); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; l.render_priority = 32; l.outline_render_priority = 31; l.visible = false; add_child(l)
-func empezar() -> void: colocar(); jugando = true; calib = 0; sucio = 2; precios = true; tipT = 1.5; guardar_opciones(); snd.arrancar(); snd.suena("open")
+func empezar() -> void:
+	colocar(); jugando = true; calib = 0; sucio = 2; precios = true; tipT = 1.5; guardar_opciones(); snd.arrancar(); snd.suena("open")
 	if not FileAccess.file_exists(Robot.ARCHIVO): robot.guardar(); toast("Ahora sos un robot y vivís a pila.\nLa mochila está en tu espalda: agarrala por encima del hombro"); toast("Cambiá tu aspecto en la tableta, Mi robot.\nPara jugar con amigos: Jugar con otros")
 func colocar() -> void: rig.rotation = Vector3.ZERO; rig.position = Vector3(4 - cam.position.x, altura(), 2.2 - cam.position.z); cabeza = cam.global_position
 func altura() -> float: return 0.0 if opt.post == "no" or (opt.post == "auto" and ojos > 1.42) else clampf(1.62 - ojos, 0, 1.1)
