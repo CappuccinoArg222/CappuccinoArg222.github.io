@@ -54,6 +54,14 @@ linterna_d={
 "type": "vec4",
 "value": Vector4(0, 0, -1, 0)
 }
+pintura={
+"type": "sampler2D",
+"value": ""
+}
+pintura_piso={
+"type": "sampler2D",
+"value": ""
+}
 mugre={
 "type": "sampler2D",
 "value": ""

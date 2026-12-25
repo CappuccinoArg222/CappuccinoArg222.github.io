@@ -7,7 +7,7 @@ const CORTES := [[7, 8], [9, 11, 13], [10, 12, 14], [2, 4], [3, 5], [11, 13], [1
 const TOCON := [1.15, 1.1, 1.1, 1.65, 1.65, .9, .9, 1.2, 1.2]
 class Cuerpo: # estado visual de una persona; x, z siguen a la simulación con suavidad
 	var x := 0.0; var z := 0.0; var fila := 0; var px := 0.0; var pz := 0.0; var v := 0.0; var a := 0.0; var l := 0.0; var f := 0.0; var s := 0.0; var h := 1.72; var sig := -1; var partes := []; var visto := 0; var cut := 0; var sg := 0.0; var M := {}; var lado := 1.0; var ar := 0.0
-var lotes := {}; var sombra: Lote; var H := PackedVector4Array(); var img: Image; var tex: ImageTexture; var libres := []; var firma := -1; var cuadro := 0; var t := 0.0; var activos := {}; var sueltos := []; var tocones: Lote; var sangra := Callable(); var gore := true
+var lotes := {}; var sombra: Lote; var H := PackedVector4Array(); var img: Image; var tex: ImageTexture; var libres := []; var firma := -1; var cuadro := 0; var t := 0.0; var activos := {}; var sueltos := []; var tocones: Lote; var sangra := Callable(); var gore := true; static var fecha := "" # en las fechas la gente se viste distinto
 var SK; var HA; var SH; var PA; var ME; var BO; var RC := {}; const W := Color(1, 1, 1); const ADORNOS := ["acc.canasto", "acc.hombrera", "acc.mochila", "acc.antiparras", "acc.puas"] # de lejos no se notan
 
 static func rnd(s: float) -> float: var x := sin(s * 127.1) * 43758.5453; return x - floorf(x)
@@ -33,7 +33,7 @@ func cuadrar(sim, dt: float, ojo: Vector3, mira: Vector3, extra := []) -> void: 
 		for c in sim.cust: fir = _uno(c, "", dt, ojo, mira, lista, fir)
 		for s in sim.S.staff: fir = _uno(s, s.role, dt, ojo, mira, lista, fir)
 		for f in sim.foes: fir = _uno(f, "", dt, ojo, mira, lista, fir)
-	for f in extra: fir = _uno(f, "", dt, ojo, mira, lista, fir)
+	for f in extra: fir = _uno(f, f.get("role", ""), dt, ojo, mira, lista, fir)
 	for s in sueltos: _suelto(s, dt); fir = fir * 31 + s.fila; lista.append(s)
 	sombra.end(); tocones.end(); img.set_data(COLS, FILAS, false, Image.FORMAT_RGBAF, H.to_byte_array()); tex.update(img)
 	if fir != firma:
@@ -90,6 +90,11 @@ func aspecto(c: Dictionary, role: String) -> Dictionary:
 				l.append(["acc.craneo", 7, W] if s % 3 else (["acc.capucha", 7, Color(.10, .08, .07)] if s % 2 else [pelo, 7, A.pelo])); l.append(["acc.cano", 12, W]); l.append_array([["acc.puas", 10, W]] if gg % 2 else [["acc.puas", 9, W, 1], ["acc.hombrera", 10, Color(.35, .12, .06)]])
 				if s % 3 == 0 and s % 2 == 0: l.append(["acc.bufanda", 8, Color(.25, .03, .02)])
 		return A
+	if fecha and (role or s % 3 or c.has("lleva")) and kind in ["", "amigo"] and role != "guardia":
+		l.append({"navidad": ["acc.gorro_nav", 7, W], "carnaval": ["acc.antifaz", 7, SH[s % 10] * 2.0], "invierno": ["acc.bufanda", 8, SH[(s >> 4) % 10]]}[fecha]); l.append([pelo, 7, A.pelo])
+		if role: A.ropa = Color(.62, .55, .42); l.append(["acc.delantal", 6, RC[role]])
+		if fecha == "carnaval" and not role: A.ropa = [Color(.5, .05, .25), Color(.05, .3, .5), Color(.55, .35, .02), Color(.25, .06, .45)][s % 4]
+		return A
 	if role:
 		A.ropa = RC.guardia if role == "guardia" else Color(.62, .55, .42)
 		if role == "guardia": l.append_array([["acc.casco", 7, RC.guardia], ["acc.hombrera", 9, Color(.30, .34, .22), 1], ["acc.hombrera", 10, Color(.30, .34, .22)], ["acc.rifle", 14, W]])
@@ -144,6 +149,7 @@ func _persona(c: Dictionary, g: Cuerpo, role: String, dt: float, ojo: Vector3, D
 		var th: float = -e * sn * (.5 + run * .35) * w; var kn: float = (.12 + maxf(0, e * cs) * (.95 + run * .5)) * w; th = th * (1 - sc) - 1.12 * sc; kn = kn * (1 - sc) + 2.0 * sc
 		if warn and st == "queue" and e > 0 and w < .1: th -= maxf(0, sin(t * 9)) * .06
 		if pal: th -= .28; kn += .45
+		if c.get("monta", false): th = -1.25; kn = 1.35
 		if ar > .02: th = lerpf(th, .1 - e * sin(g.f * 1.3) * .35, ar); kn = lerpf(kn, .5 + e * sin(g.f * 1.3) * .5, ar)
 		if dn: th = lerpf(th, (.25 if e == int(g.lado) else -.12) * (1.0 if espalda else .4), dn); kn = lerpf(kn, .9 if e == int(g.lado) else .15, dn)
 		var a := J(pel, e * .08, -.02, 0, th, 0, e * (.03 + dn * .16)); var q := 0 if e < 0 else 1; M[2 + q] = a; M[4 + q] = J(a, 0, -.42, 0, kn)
@@ -166,6 +172,7 @@ func _persona(c: Dictionary, g: Cuerpo, role: String, dt: float, ojo: Vector3, D
 		elif foe and j != "patrona":
 			if e > 0: var r := sin(t * 8) if trabaja else sin(g.f * .5); ax = -1.3 - r * .55 - golpe * 1.3; ex = -.7
 			if st == "run": ax = -2.4 + q * .5; ex = -.6
+		if c.get("monta", false): ax = -1.05 if e < 0 or not c.golpe > 0 else -1.4; ex = -.25; az = e * .25
 		elif j == "patrona" and e < 0: ax = -.7; ex = -.75; ay = -.35
 		if ar > .02: var r := sin(g.f * 1.3 + (0.0 if e > 0 else PI)); ax = lerpf(ax, -2.5 - r * .45, ar); ex = lerpf(ex, -.5 + r * .45, ar); az = lerpf(az, e * .35, ar)
 		if sc > .05: ax = ax * (1 - sc) - 2.55 * sc + sin(t * 24) * .04 * sc; ex = ex * (1 - sc) - 1.5 * sc; az = az * (1 - sc) - e * .25 * sc

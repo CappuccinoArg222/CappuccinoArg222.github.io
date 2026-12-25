@@ -4,10 +4,10 @@ const Datos := preload("res://src/datos.gd")
 const Sim := preload("res://src/sim.gd")
 const Lote := preload("res://src/lote.gd")
 const Gente := preload("res://src/gente.gd")
-const HI := 3.2
+const HI := 3.2; const ZB := 8.0 # por dónde camina la bestia
 var mallas := {}; var tex := {}; var mats := {}; var t := 0.0; var gente: Gente; var cerca := {}; var lejos := {}; var dyn := {}; var muebles := {}; var vidrios := {}
 var tags: Lote; var suciedad: Lote; var contacto: Lote; var lamp: Lote; var foco: Lote; var torreta: Lote; var rayoL: Lote; var chispaL: Lote; var cuervo: Lote; var mula: Lote; var pata: Lote
-var cascara: Node3D; var pisoM: MeshInstance3D; var puertas := []; var abierto := []; var camion: MeshInstance3D; var nave: Node3D; var haz: Node3D; var ventilador: MeshInstance3D; var neon: ShaderMaterial; var hojas := []; var globos := []; var cos_ := {}; var sangreL: Lote; var gotaL: Lote; var fuegoL: Lote; var manchas := []; var gotas := []; var gore := true; var sitio: Node3D; var viaje = null; var apag := 0.0; var pers := 0.0; var alza := 0.0; var bombas := []; var barrioN := -1; var fuegosM: Node3D; var barrioH: Node3D; var calle_ := []; var visibles := {}; var foco_ := Vector4(); var focoD := Vector4(0, 0, -1, 0)
+var cascara: Node3D; var pisoM: MeshInstance3D; var puertas := []; var abierto := []; var camion: MeshInstance3D; var nave: Node3D; var haz: Node3D; var ventilador: MeshInstance3D; var neon: ShaderMaterial; var hojas := []; var globos := []; var cos_ := {}; var sangreL: Lote; var gotaL: Lote; var fuegoL: Lote; var manchas := []; var gotas := []; var gore := true; var sitio: Node3D; var viaje = null; var apag := 0.0; var pers := 0.0; var alza := 0.0; var bombas := []; var barrioN := -1; var fuegosM: Node3D; var barrioH: Node3D; var calle_ := []; var visibles := {}; var foco_ := Vector4(); var cielo_ := []; var escombros: MeshInstance3D; var lapiz: SubViewport; var focoD := Vector4(0, 0, -1, 0)
 var rayos := []; var chispas := []; var vuelos := []; var dk := 0.0; var fuera := 9.0; var tormenta := 0.0; var alarma := 0.0; var destello := 0.0; var trueno := 0.0; var inNeon := []; var cuad: ArrayMesh; var suelo: ArrayMesh; var fuente: FontFile
 
 static func rnd(s: float) -> float: var x := sin(s * 127.1) * 43758.5453; return x - floorf(x)
@@ -45,15 +45,16 @@ func cargar(paso: Callable) -> void:
 	await paso.call("Armando góndolas oxidadas…"); a = leer("mallas")
 	for k in a[0]:
 		if not (k.begins_with("gente.") or k.begins_with("mueble.") or k.begins_with("vidrio.")): mallas[k] = malla(a[0][k], a[1])
-	for n in ["personas", "muebles", "cosas"]:
+	for n in ["personas", "muebles", "cosas", "cosas2"]:
 		a = leer(n)
 		for k in a[0]: mallas[k] = malla(a[0][k], a[1])
 	await paso.call("Lijando los relieves…"); a = leer("relieves"); var capas: Array[Image] = []
 	for i in 8: var im := Image.new(); im.load_png_from_buffer(a[1].slice(a[0]["d%d" % i][0], a[0]["d%d" % i][0] + a[0]["d%d" % i][1])); im.generate_mipmaps(); capas.append(im)
 	var rel := Texture2DArray.new(); rel.create_from_images(capas); RenderingServer.global_shader_parameter_set("detalle", rel); tex.relieves = rel; tex.sangre = a[1].slice(a[0].sangre[0], a[0].sangre[0] + a[0].sangre[1])
+	var vc := Image.new(); vc.load_png_from_buffer(tex.colores); vc.convert(Image.FORMAT_RGBA8); var nc := Image.create_empty(100, 2, false, Image.FORMAT_RGBA8); nc.blit_rect(vc, Rect2i(0, 0, vc.get_width(), 2), Vector2i.ZERO); tex.colores = ImageTexture.create_from_image(nc) # dos lugares más: marca propia y producto de la fecha
 	await paso.call("Levantando la calle…")
 	cuad = cuadro([Vector3(-.5, -.5, 0), Vector3(.5, -.5, 0), Vector3(.5, .5, 0), Vector3(-.5, .5, 0)], [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]); suelo = cuadro([Vector3(-.5, 0, .5), Vector3(.5, 0, .5), Vector3(.5, 0, -.5), Vector3(-.5, 0, -.5)], [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)])
-	mats = {"solido": mat("solido"), "movil": mat("movil"), "vidrio": mat("vidrio", {}, 5), "brillo": mat("brillo"), "producto": mat("producto", {"atlas": textura("atlas"), "colores": textura("colores")}), "gente": mat("gente"), "pared": mat("solido", {"viejo": 1.0}), "calle": mat("solido", {"viejo": 1.0})}
+	mats = {"solido": mat("solido"), "movil": mat("movil"), "vidrio": mat("vidrio", {}, 5), "brillo": mat("brillo"), "producto": mat("producto", {"atlas": textura("atlas"), "colores": textura("colores")}), "gente": mat("gente"), "pared": mat("solido", {"viejo": 1.0}), "calle": mat("solido")}
 	for k in mallas:
 		if k.begins_with("forma."): var n: String = k.substr(6); cerca[n] = Lote.new(self, mallas[k], mats.producto); lejos[n] = Lote.new(self, mallas["lejos." + n], mats.producto); dyn[n] = Lote.new(self, mallas[k], mats.producto)
 		elif k.begins_with("mueble."): muebles[k.substr(7)] = Lote.new(self, mallas[k], mats.solido) # "gondola" y "gondola.l", la versión lejana
@@ -62,7 +63,7 @@ func cargar(paso: Callable) -> void:
 	tags = Lote.new(self, cuad, mat("etiqueta")); suciedad = Lote.new(self, suelo, mat("calco", {"t": textura("mancha")}, 2)); contacto = Lote.new(self, suelo, mat("calco", {"t": textura("sombra2"), "fuerza": .55}, 1))
 	gente = Gente.new(self, mallas, mats.gente, mat("calco", {"t": textura("sombra")}, 3), suelo, mats.movil); gente.sangra = sangrar
 	lamp = Lote.new(self, mallas.lampara, mat("lampara")); foco = Lote.new(self, mallas.foco, mat("lampara", {"foco": 1.0})); torreta = Lote.new(self, mallas.torreta, mats.movil); rayoL = Lote.new(self, mallas.rayo, mats.brillo); chispaL = Lote.new(self, mallas.chispa, mats.brillo); cuervo = Lote.new(self, mallas.cuervo, mats.brillo); mula = Lote.new(self, mallas.mula, mats.movil); pata = Lote.new(self, mallas.pata, mats.movil)
-	calle_ = [pieza(mallas.calle, mats.calle), pieza(mallas.noche, mat("noche")), pieza(mallas.charcos, mat("charco", {}, 1))]; camion = pieza(mallas.camion, mats.movil); camion.visible = false; nave = Node3D.new(); add_child(nave); pieza(mallas.nave, mats.movil, nave); haz = pieza(mallas.haz, mat("haz", {"foco": 1.0}, 9), nave); haz.position = Vector3(.8, -2.3, 0)
+	escombros = pieza(mallas.escombros, mats.calle); calle_ = [escombros, pieza(mallas.calle, mats.calle), pieza(mallas.noche, mat("noche")), pieza(mallas.charcos, mat("charco", {}, 1))]; camion = pieza(mallas.camion, mats.movil); camion.visible = false; nave = Node3D.new(); add_child(nave); pieza(mallas.nave, mats.movil, nave); haz = pieza(mallas.haz, mat("haz", {"foco": 1.0}, 9), nave); haz.position = Vector3(.8, -2.3, 0)
 	for e in Datos.X.carteles:
 		var m := cartel(e, self)
 		if e.glow: hojas.append(m)
@@ -75,13 +76,13 @@ func cargar(paso: Callable) -> void:
 func cartel(e: Dictionary, padre: Node) -> MeshInstance3D:
 	var m: Array = e.m; var o := pieza(cuad, mat("cartel", {"t": textura(e.tex), "brilla": float(e.glow)}, 4), padre); o.transform = Transform3D(Vector3(m[0], m[1], m[2]) * e.w, Vector3(m[4], m[5], m[6]) * e.h, Vector3(m[8], m[9], m[10]), Vector3(m[12], m[13], m[14])); return o
 func _cielo() -> void:
-	var s := SphereMesh.new(); s.radius = 110; s.height = 220; s.radial_segments = 24; s.rings = 12; pieza(s, mat("cielo", {}, -10))
+	var s := SphereMesh.new(); s.radius = 110; s.height = 220; s.radial_segments = 24; s.rings = 12; cielo_.append(pieza(s, mat("cielo", {}, -10)))
 	for i in 2:
 		var r: float = [78.0, 58.0][i]; var h: float = [26.0, 17.0][i]; var P := PackedVector3Array(); var U := PackedVector2Array(); var I := PackedInt32Array()
 		for k in 49:
 			var a := k / 48.0 * TAU; P.append_array([Vector3(sin(a) * r, h / 2, cos(a) * r), Vector3(sin(a) * r, -h / 2, cos(a) * r)]); U.append_array([Vector2(k / 48.0, 0), Vector2(k / 48.0, 1)])
 			if k < 48: var q := k * 2; I.append_array([q, q + 2, q + 1, q + 1, q + 2, q + 3])
-		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_INDEX] = I; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); pieza(m, mat("ciudad", {"t": textura("ciudad%d" % i), "lejos": [.62, .38][i]}, -8 + i)).position = Vector3(8, h / 2 - 2, 0)
+		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_INDEX] = I; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); cielo_.append(pieza(m, mat("ciudad", {"t": textura("ciudad%d" % i), "lejos": [.62, .38][i]}, -8 + i))); cielo_[-1].position = Vector3(8, h / 2 - 2, 0)
 	var f := Lote.new(self, cuadro([Vector3(-.5, 0, 0), Vector3(.5, 0, 0), Vector3(.5, 1, 0), Vector3(-.5, 1, 0)], [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]), mat("fuego", {}, 11)); f.begin()
 	fuegosM = f.mi
 	for e in Datos.X.fuegos: f.push(Transform3D(Basis.IDENTITY, Vector3(e[0], e[1], e[2])), 1, 1, 1, e[3], e[4], e[5], fposmod(e[0], 10))
@@ -93,7 +94,7 @@ func _cielo() -> void:
 func construir(sim: Sim) -> void:
 	for c in cascara.get_children(): c.queue_free()
 	var S := sim.S; var q := sim.dim(); var a := leer("local_%d_%d" % [S.exp, S.dep]); var e: Dictionary = a[0]
-	mats.pared.set_shader_parameter("pared", _v3(Color(Datos.WALLS[S.wall][1]).srgb_to_linear())); pieza(malla(e.b, a[1]), mats.pared, cascara); pieza(malla(e.v, a[1]), mats.vidrio, cascara); pieza(malla(e.l, a[1]), mats.brillo, cascara)
+	mats.pared.set_shader_parameter("pared", _v3(Color(Datos.WALLS[S.wall][1]).srgb_to_linear())); mats.pared.set_shader_parameter("pinta", 1.0); pieza(malla(e.b, a[1]), mats.pared, cascara); pieza(malla(e.v, a[1]), mats.vidrio, cascara); pieza(malla(e.l, a[1]), mats.brillo, cascara)
 	neon = null
 	for c in e.carteles:
 		var o := cartel(c, cascara)
@@ -172,7 +173,7 @@ func chispazo(p: Vector3, n := 14, c := Color(1, .6, .2), v := 2.6) -> void:
 
 # ---------- por cuadro ----------
 func cuadrar(sim: Sim, dt: float, ojo: Vector3, mira: Vector3, manos: Callable) -> void:
-	t += dt; var S := sim.S
+	t += dt; var S := sim.S; Gente.fecha = sim.pa.vi.fecha()
 	for k in dyn: dyn[k].begin()
 	for r in sim.regs():
 		var its: Array = r.get("_items", [])
@@ -189,9 +190,9 @@ func cuadrar(sim: Sim, dt: float, ojo: Vector3, mira: Vector3, manos: Callable) 
 		if s.get("_b") and s.has("_g"): var a: float = s._g.a; caja(dyn, s._b, pos(s._g.x + sin(a) * .36, .95, s._g.z + cos(a) * .36, a, .52, .32, .4), true)
 	for k in dyn: dyn[k].end()
 	gente.cuadrar(sim, dt, ojo, mira, sim.pa.amigos + ([sim.pa.mascota] if sim.pa.mascota else [])); _paramo(sim, dt, ojo); var gi := 0
-	for c in sim.cust + sim.pa.amigos:
-		if c.say and gi < 9 and Vector2(c.x - ojo.x, c.z - ojo.z).length() < 11:
-			var g: Label3D = globos[gi]; gi += 1; g.text = c.say; g.position = Vector3(c._g.x, c._g.h + .22, c._g.z) if c.has("_g") else Vector3(c.x, 1.9, c.z); g.outline_modulate = Color("#8f3320") if ["caro", "No hay", "voy", "demora"].any(func(w): return w in c.say) else Color("#2b2a22"); g.modulate.a = minf(1, c.sayT * 2); g.visible = true
+	for c in sim.cust + sim.pa.amigos + S.staff:
+		if c.get("say", "") and gi < 9 and Vector2(c.x - ojo.x, c.z - ojo.z).length() < 11:
+			var g: Label3D = globos[gi]; gi += 1; g.text = c.say; g.position = Vector3(c._g.x, c._g.h + .22, c._g.z) if c.has("_g") else Vector3(c.x, 1.9, c.z); g.outline_modulate = Color("#8f3320") if ["caro", "No hay", "voy", "demora"].any(func(w): return w in c.say) else Color("#2b2a22"); g.modulate.a = minf(1, c.get("sayT", 1.0) * 2); g.visible = true
 	while gi < 9: globos[gi].visible = false; gi += 1
 	suciedad.begin()
 	for d in S.dirt:
@@ -202,6 +203,7 @@ func cuadrar(sim: Sim, dt: float, ojo: Vector3, mira: Vector3, manos: Callable) 
 			if c.get("st") != "down" and absf(c.x - 4) < 1.6 and absf(c.z) < 1.7: hay = true
 	var ve_calle := ojo.z > -.4 or mira.z > -.82 # de espaldas a la vidriera no hace falta dibujar la calle
 	for c in calle_: c.visible = ve_calle
+	if sim.pa.X.barrio > 0: escombros.visible = false # la primera obra limpia la calle
 	if barrioH: barrioH.visible = ve_calle and ojo.z > -6
 	dk = lerpf(dk, 1.0 if hay else 0.0, 1 - exp(-dt * 6)); puertas[0].position.x = 4 - .49 - dk * .9; puertas[1].position.x = 4 + .49 + dk * .9
 	camion.visible = S.truck.size() > 0 or fuera < 6
@@ -300,6 +302,7 @@ func _paramo(sim: Sim, dt: float, ojo: Vector3) -> void:
 	for g in X.gote:
 		if g.b: cosa("balde", pos(g.x, 0, g.z, g.id))
 		if randf() < dt * 3: agua(Vector3(g.x, 3.0, g.z))
+	_segunda(sim, dt, ojo)
 	alza = lerpf(alza, 1.0 if sim.raid else 0.0, 1 - exp(-dt * 4))
 	if alza > .02:
 		for i in 2:
@@ -325,6 +328,45 @@ func _paramo(sim: Sim, dt: float, ojo: Vector3) -> void:
 	apag = move_toward(apag, 1.0 if pa.apagon > 0 else 0.0, dt * 3); RenderingServer.global_shader_parameter_set("modo", Vector4(0, apag, X.barrio / 6.0, 0))
 	if barrioN != X.barrio: _barrio(X.barrio)
 const TAB := Vector3(1.75, 1.35, -.14); var manija := Vector3.INF; var gotaL_cuerda := Transform3D()
+func _segunda(sim: Sim, dt: float, ojo: Vector3) -> void: # puerta tapiada, bestia y decoración de las fechas
+	var pa = sim.pa; var X: Dictionary = pa.X; var q: Vector2i = sim.dim()
+	if sim.S.dep and ojo.x < 6:
+		cosa("puerta_sot", pos(-4.93, 0, -1.3, PI / 2))
+		for i in X.tapia: cosa("tabla", Transform3D(Basis(Vector3.UP, PI / 2) * Basis(Vector3.BACK, [.12, -.2, .08][i]), Vector3(-4.86 + i * .012, .55 + i * .5, -1.3)))
+	var b = pa.vi.bes
+	if b != null and (ojo.z > -.4 or absf(b.x - 4) < 22):
+		var ca: float = minf(1, b.t / 2.5) if b.st == "cae" else 0.0; var an: float = t * 1.5 if b.st != "cae" else 0.0; var em: float = sin(minf(1, maxf(0, b.g)) * PI) * .7 if b.st == "ataca" else 0.0; var ro := Transform3D(Basis(Vector3.BACK, sin(an * 2) * .02) * Basis(Vector3.RIGHT, -em * .25), Vector3(b.x, 2.75 - ca * 1.9 + absf(sin(an)) * .12, ZB - em * 1.6)); var ro_: float = 1.0 + b.g * 1.5; cosa("bestia", ro, ro_, ro_ if b.st != "ataca" else 1.0, ro_ if b.st != "ataca" else 1.0)
+		for i in 6: var e := 1.0 if i % 2 else -1.0; var f := an + i * 2.1; cosa("bestia_pata", ro * Transform3D(Basis(Vector3.UP, 0.0 if e > 0 else PI) * Basis(Vector3.BACK, sin(f) * .28 * e + ca * .6) * Basis(Vector3.RIGHT, -maxf(0, cos(f)) * .22 - ca * .5), Vector3(1.55 - (i / 2) * 1.5, -.3, e * 1.05)))
+		if ca <= 0 and randf() < dt * 5: chispas.append([Vector3(b.x + randf() * 3 - 1.5, 4.2, ZB), Vector3(0, .8, 0), .9, Color(.5, 1.0, .2)])
+	var k: String = pa.vi.fecha()
+	if k == "": return
+	var ve_ := ojo.z > -.4 or foco_.w >= 0
+	if k != "invierno":
+		for i in ceili(q.x / 5.5):
+			for z in [-2.2, -q.y + 1.6]: cosa("b_guirnalda", pos(minf(q.x - 2.8, 2.8 + i * 5.5), 3.02, z), 1.0, .8 if k == "navidad" else 1.0, .8 if k == "navidad" else 1.0)
+	if k == "navidad": cosa("arbol_nav", pos(1.1, 0, -1.1)); cosa("arbol_nav", pos(7.4, 0, 1.0, 1.0, 1.3, 1.3, 1.3))
+	elif k == "carnaval":
+		for x in [2.4, 5.8]: cosa("mascara_car", pos(x, 2.5, .2)); cosa("mascara_car", pos(x, 2.5, -.2, PI))
+		if randf() < dt * 7: chispas.append([Vector3(ojo.x + randf() * 5 - 2.5, 2.9, ojo.z + randf() * 5 - 2.5), Vector3(randf() - .5, 5.5, randf() - .5), 1.6, Color(randf(), randf(), randf())])
+	elif ve_: cosa("nieve", pos(8, .012, 2.0)); cosa("nieve", pos(8, -.105, 7.6, PI, 1, 1, 1.75))
+func etiquetar(app) -> void: # redibuja en el atlas la marca propia y el producto de la fecha
+	if lapiz == null: lapiz = SubViewport.new(); lapiz.size = Vector2i(410, 205); lapiz.disable_3d = true; lapiz.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(lapiz); var P: GDScript = load("res://src/pantalla.gd"); var p = P.new(); p.preparar(app, 410, 205, _rotulos); lapiz.add_child(p)
+	var c: Image = tex.colores.get_image()
+	for id in ["marca", "fecha"]: var q: Dictionary = Datos.BY[id]; c.set_pixel(q.i, 0, Color(q.bg)); c.set_pixel(q.i, 1, Color(q.fg))
+	tex.colores.update(c)
+	app.precios = true
+	lapiz.get_child(0).queue_redraw()
+	lapiz.render_target_update_mode = SubViewport.UPDATE_ONCE
+	for i in 3: await get_tree().process_frame
+	if DisplayServer.get_name() == "headless": return
+	var im := lapiz.get_texture().get_image()
+	if im == null or im.is_empty(): return
+	im.convert(Image.FORMAT_RGBA8); var a: ImageTexture = textura("atlas"); var g: Image = a.get_image(); g.clear_mipmaps(); g.convert(Image.FORMAT_RGBA8); g.blit_rect(im, Rect2i(0, 0, 410, 205), Vector2i(1638, 1843)); g.generate_mipmaps(); a.update(g)
+func _rotulos(s) -> void:
+	for i in 2:
+		var q: Dictionary = Datos.BY[["marca", "fecha"][i]]; var x := i * 205; s.draw_rect(Rect2(x, 0, 205, 205), Color(q.bg)); s.draw_rect(Rect2(x, 128, 205, 48), Color(q.fg)); s.draw_circle(Vector2(x + 102, 74), 50, Color(q.fg)); s.draw_circle(Vector2(x + 102, 74), 43, Color(q.bg)); var w: PackedStringArray = q.name.split(" ")
+		for j in w.size(): s.title(w[j], x + 102, 74 + (j - (w.size() - 1) / 2.0) * 30, 32, q.fg, "center", 84)
+		s.title(q.brand if q.brand else "SÚPER BARRIO", x + 102, 153, 30, q.bg, "center", 190); s.text("HECHO EN EL PÁRAMO", x + 102, 191, 12, q.fg, "center", 190, 700)
 func cierra_cosas() -> void:
 	for k in cos_: cos_[k].end(); cos_[k].begin()
 func luz_mano(p: Vector3, d: Vector3, pot: float) -> void: RenderingServer.global_shader_parameter_set("linterna_p", Vector4(p.x, p.y, p.z, pot)); RenderingServer.global_shader_parameter_set("linterna_d", Vector4(d.x, d.y, d.z, 0))
@@ -354,12 +396,24 @@ func _barrio(n: int) -> void: # la calle mejora por etapas
 func entrar(v) -> void:
 	viaje = v; visibles = {}; gotas = []; manchas = []; bombas = [];
 	for c in get_children():
-		if c is Node3D and not c in quedan(): visibles[c] = c.visible; c.visible = false
+		if c is Node3D and not c in quedan() and not (v.k == "ruta" and c in cielo_): visibles[c] = c.visible; c.visible = false
 	sitio = Node3D.new(); add_child(sitio)
 	for k in v.piezas:
 		var l := Lote.new(sitio, mallas[k], mats.movil); l.begin()
 		for e in v.piezas[k]: l.push(e[0], e[1].r, e[1].g, e[1].b)
 		l.end()
+	if v.k == "sucursal" and v.s.pa.X.suc.st > 0: _surtida(v)
+func _surtida(v) -> void: # la sucursal se ve llena según la mercadería que le mandaste
+	var L := {}; var ps: Array = v.s.products(); var n := 0
+	for k in ["gondola", "heladera", "doble", "verduleria"]:
+		for e in v.piezas.get("mueble." + k, []):
+			var o: Vector3 = e[0].origin; var f := {"k": k, "x": o.x, "z": o.z, "r": posmod(roundi(e[0].basis.get_euler().y / (PI / 2)), 4), "_ch": {}}; var q: Array = ps.filter(func(p): return p.keep == Datos.FURN[k].keep)
+			if q.is_empty(): continue
+			for i in Datos.FURN[k].slots.size():
+				n += 1; var p: Dictionary = q[n * 7 % q.size()]
+				if not L.has(p.shape): L[p.shape] = PackedFloat32Array()
+				var b := _espacio(f, i, p.id); L[p.shape].append_array(b.slice(0, mini(b.size(), 12 * 20)))
+	for k in L: var l := Lote.new(sitio, mallas["lejos." + k], mats.producto); l.begin(); l.buf.append_array(L[k]); l.end()
 func quedan() -> Array: return (gente.lotes.values() + dyn.values() + cos_.values() + [gente.sombra, gente.tocones, rayoL, chispaL, gotaL, sangreL, fuegoL]).map(func(l): return l.mi)
 func salir() -> void:
 	for c in visibles:
@@ -371,16 +425,22 @@ func cuadrar_sitio(sim: Sim, dt: float, ojo: Vector3, mira: Vector3, manos: Call
 	for k in dyn: dyn[k].begin()
 	manos.call(dyn)
 	for k in dyn: dyn[k].end()
-	gente.cuadrar(null, dt, ojo, mira, viaje.foes); _charcos(null, viaje.foes); fuegoL.begin(); fuegoL.end(); var ref: bool = viaje.k == "refugio"; var X: Dictionary = sim.pa.X
-	if ref:
+	if viaje.k == "ruta": viaje.dibuja(self)
+	gente.cuadrar(null, dt, ojo, mira, viaje.foes + viaje.aliados + viaje.vecinos); _charcos(null, viaje.foes); fuegoL.begin(); fuegoL.end(); var ref: bool = viaje.paz; var X: Dictionary = sim.pa.X
+	if viaje.k == "refugio":
+		if X.prem.has("maquinita"): cosa("f_maquina", pos(6.9, 0, 2.5, PI))
+		for i in 4:
+			if X.prem.has(["oso", "pez", "gorro", "globo2"][i]): cosa("premio." + ["oso", "pez", "gorro", "globo2"][i], pos([3.7, 5.3, 7.2, 1.6][i], [.52, .52, .62, .8][i], [2.35, 2.4, -2.5, 2.5][i], PI if i != 2 else 0.0))
 		for i in X.refu.size():
 			if X.refu[i]: var q: Vector3 = viaje.repisa(i); cosa("obj." + X.refu[i], pos(q.x, q.y + .12, q.z, sin(i * 2.3) * .3, 1.35, 1.35, 1.35))
 		for i in X.trof.size(): var q := Vector3(3.5 + i * .5, 2.32, -2.72); cosa("obj.trofeo", pos(q.x, q.y, q.z, 0, 1.6, 1.6, 1.6), 1, .8, .6)
 	for c in viaje.cofres:
 		if c.n == "obj":
 			if c.ab < 1: cosa("obj.mision", pos(c.x, .81, c.z, .5))
-		elif c.ab < 1 and fmod(t * .5 + c.id * .37, 1.6) < .04 and Vector2(c.x - ojo.x, c.z - ojo.z).length() < 5: chispas.append([Vector3(c.x, c.h * .7, c.z), Vector3(0, .5, 0), .5, Color(1, .85, .4)])
-	var G := RenderingServer; var l: Array = viaje.luces.duplicate(); l.sort_custom(func(a, b): return a[0].distance_squared_to(ojo) < b[0].distance_squared_to(ojo)); G.global_shader_parameter_set("ambiente", Vector4(fmod(t, 1000), 0, 0, 0)); G.global_shader_parameter_set("modo", Vector4(1, 0, 0, 1.0 if ref else .06))
+		elif c.n == "tel": cosa("obj.telefono", Transform3D(Basis(Vector3.UP, sin(t * 60) * .03).scaled(Vector3.ONE * 1.6), Vector3(c.x, .88, c.z)))
+		elif c.ab < 1 and fmod(t * .5 + c.id * .37, 1.6) < .04 and Vector2(c.x - ojo.x, c.z - ojo.z).length() < (12 if X.mut.has("nariz") else 5): chispas.append([Vector3(c.x, c.h * .7, c.z), Vector3(0, .5, 0), .5, Color(1, .85, .4)])
+	var G := RenderingServer; var l: Array = viaje.luces.duplicate(); l.sort_custom(func(a, b): return a[0].distance_squared_to(ojo) < b[0].distance_squared_to(ojo)); G.global_shader_parameter_set("ambiente", Vector4(fmod(t, 1000), 0, 0, 0)); G.global_shader_parameter_set("modo", Vector4(1, 0, 0, 1.0 if ref else (.3 if X.mut.has("ojos") else (.14 if viaje.k == "pesadilla" else .06))))
+	if viaje.k == "ruta": G.global_shader_parameter_set("ambiente", Vector4(fmod(t, 1000), .25, 0, 0)); G.global_shader_parameter_set("modo", Vector4(0, 0, .3, 0)); G.global_shader_parameter_set("local_", Vector4(-60, 0, 0, 0))
 	for i in 4:
 		var e: Array = l[i] if i < l.size() else [Vector3(0, -50, 0), Color.BLACK, 0.0]; var fl: float = 1.0 if ref or sin(t * (19 + i * 3.7)) * sin(t * (2.3 + i)) < .75 else .25; G.global_shader_parameter_set("neon%d" % i, Vector4(e[0].x, e[0].y, e[0].z, e[2] * fl * (2.6 if ref else 1.0))); G.global_shader_parameter_set("tinte%d" % i, Vector4(e[1].r, e[1].g, e[1].b, 0))
 	efectos(dt)

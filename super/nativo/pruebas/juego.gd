@@ -48,14 +48,14 @@ func jugar() -> void:
 	for l in ["left", "right"]:
 		var c := XRControllerTracker.new(); c.name = l + "_hand"; c.type = XRServer.TRACKER_CONTROLLER; XRServer.add_tracker(c); mandos.append(c); var h := XRHandTracker.new(); h.name = "/user/hand_tracker/" + l; XRServer.add_tracker(h); manos.append(h)
 	while not g.jugando: await process_frame
-	Engine.time_scale = 1; await seg(1.2); var S: Dictionary = g.sim.S; ok(g.rig.position.y < .01, "parado: no cambia la altura"); await mirar(Vector3(6.2, 0, 2.6), Vector3(7, .2, .9)); await apuntar(0, Vector3(6, 0, 0)); await foto("a_vereda")
+	Engine.time_scale = 1; g.opt.fund = 0; g.opt.lento = 0; await seg(1.2); var S: Dictionary = g.sim.S; ok(g.rig.position.y < .01, "parado: no cambia la altura"); await mirar(Vector3(6.2, 0, 2.6), Vector3(7, .2, .9)); await apuntar(0, Vector3(6, 0, 0)); await foto("a_vereda")
 	var b: Dictionary = S.boxes[0]; await apuntar(1, Vector3(b.x, b.y + .16, b.z)); ok(g.P[1].tgt.k == "box", "el rayo ve la caja"); await gatillo(1); ok(g.P[1].hold != null, "agarra la caja"); await foto("b_caja")
 	await mirar(Vector3(1, 0, -5.6), Vector3(1, 1, -8)); var f: Dictionary = S.furn[1]; await apuntar(1, Vector3(.5, .7, -7.75)); ok(g.P[1].tgt.k == "slot", "apunta al estante"); await gatillo(1, 1.2); ok(f.slots.any(func(s): return s.n > 2), "repone manteniendo apretado: " + str(f.slots.map(func(s): return s.n))); await foto("c_gondola")
 	mandos[1].set_input("grip_click", true); await cuadros(2); mandos[1].set_input("grip_click", false); await cuadros(2); ok(g.P[1].hold == null, "suelta la caja con el agarre")
 	for k in 4:
 		while g.sim.put(f, k, ["fideos", "arroz", "yerba", "aceite"][k] if f.slots[k].p == "" else f.slots[k].p): pass
 	mandos[1].set_input("ax_button", true); await cuadros(2); mandos[1].set_input("ax_button", false); await cuadros(4); ok(g.tabP.on, "A abre la tableta"); await foto("d_tableta")
-	for t in ["compras", "precios", "licencias", "muebles", "local", "personal", "mejoras", "banco", "objetivos", "online", "paramo", "taller", "barrio", "viajes", "ajustes"]:
+	for t in ["compras", "precios", "licencias", "muebles", "local", "personal", "mejoras", "banco", "objetivos", "online", "paramo", "taller", "barrio", "viajes", "marca", "decorar", "extras", "ajustes"]:
 		await tocar_boton(g.tabP, "t" + t); ok(g.tableta.tab == t, "pestaña " + t); await foto("t_" + t)
 		if t == "compras": await tocar_boton(g.tabP, "parroz"); await tocar_boton(g.tabP, "buy"); ok(S.truck.size() == 1, "pide mercadería")
 	await tocar_boton(g.tabP, "tmuebles"); await tocar_boton(g.tabP, "fgondola"); ok(g.fantasma != null, "elige dónde va la góndola nueva"); await mirar(Vector3(4, 0, -2.6), Vector3(5.3, 0, -5)); await apuntar(1, Vector3(5.2, 0, -5.2)); await cuadros(3); await foto("e_fantasma"); var n: int = S.furn.size(); await gatillo(1); ok(S.furn.size() == n + 1, "ubica el mueble: " + (g.fantasma.err if g.fantasma else "sí"))
@@ -103,7 +103,7 @@ func jugar() -> void:
 	ok(S.st.get("raids", 0) == 1, "rechaza el asalto"); g.guardar(); var guardada = FileAccess.open("user://partida.dat", FileAccess.READ).get_var(); ok(guardada.money == S.money and guardada.st.scanned == tot, "guarda y vuelve a leer la partida")
 	# sentado
 	g.cam.position.y = 1.1; g.recentrar(); await seg(4); ok(absf(g.cam.global_position.y - 1.62) < .02, "sentado: ajusta la altura a %.2f" % g.cam.global_position.y)
-	g.cam.position.y = 1.65; g.opt.post = "no"; await aventura()
+	g.cam.position.y = 1.65; g.opt.post = "no"; await aventura(); await segunda()
 	print("Todo bien" if not mal else "%d fallas" % mal); quit(1 if mal else 0)
 
 func al(i: int, k: String, a: Vector3) -> bool: await apuntar(i, a); return g.P[i].tgt.k == k
@@ -151,3 +151,89 @@ func aventura() -> void: # hablar, revisar, cocinar, noches, armas y viajes, con
 	X.mios = ["reloj", "mate"]; g.cerrar_tableta(); g.acc.viajar("refugio"); await seg(1.4); v2 = g.acc.sitio; ok(v2 != null and v2.k == "refugio", "sube al refugio"); var r: Vector3 = v2.repisa(2); await mirar(Vector3(4.2, 0, -1.4), r); ok(await al(1, "repisa", r + Vector3(0, .1, 0)), "apunta al estante"); await gatillo(1); ok(X.refu.size() == 3 and X.refu[2] == "reloj", "expone un hallazgo"); await foto("v_refugio"); g.acc.volver(true); await seg(1.4); ok(g.acc.sitio == null, "baja del refugio")
 	await mirar(Vector3(4, 0, -4), Vector3(4, 1.4, -8)); await seg(.5); await foto("z_final")
 
+# ---------- segunda tanda ----------
+func poner(i: int, p: Vector3, d := Vector3.INF) -> void: # la mano i en un punto exacto, apuntando hacia d
+	if not d.is_finite(): d = g.mira
+	d = d.normalized(); await apuntar(i, p + d * 3, p - d * .06)
+func zona(i: int, k: String) -> bool: # lleva la mano a algo del cinturón y aprieta
+	for z in g.acc.mn.zonas():
+		if z[0] == k: await poner(i, z[1]); await gatillo(i); return true
+	return false
+func sacudir(i: int, a: Vector3, b: Vector3, n: int, suelta := false) -> void: # mueve la mano rápido de a a b, y si hace falta suelta en el camino
+	for k in n + 1:
+		await poner(i, a.lerp(b, k / float(n)))
+		if suelta and k == n - 1: mandos[i].set_input("grip_click", true)
+	if suelta: await cuadros(2); mandos[i].set_input("grip_click", false); await cuadros(2)
+func enemigo(dist: float) -> Dictionary:
+	var f: Dictionary = g.sim.addFoe("raider"); f.x = g.cabeza.x + g.mira.x * dist; f.z = g.cabeza.z + g.mira.z * dist; f.hp = 30.0; f.max = 30.0; f.st = "loot"; f.t = 99.0; f._cp = 99.0; f._ag = 9; return f
+func quieto(dist := 5.0) -> void: # un rincón vacío del local, sin nada pasando
+	g.sim.foes = []; g.sim.cust = []; g.sim.raid = null; g.sim.pa.amigos = []; g.sim.pa.despues(); g.sim.pa.vi.bes = null
+	for p in g.P: p.hold = null; p.arma = ""
+	await mirar(Vector3(4, 0, -2.4), Vector3(4, 1.4, -2.4 - dist)); await seg(.3)
+func segunda() -> void:
+	var s = g.sim; var S: Dictionary = s.S; var pa = s.pa; var X: Dictionary = pa.X; var mn = g.acc.mn; g.opt.fund = 1; g.opt.lento = 1; S.event = null; S.phase = "open"; S.t = 700.0; S.raidAt = 0; S.lvl = 30; S.money = 99999999; pa.agenda = []; S.staff = []; S.day = 60; s.setPrice("fideos", 100); X.mascota = null
+	await quieto(); ok(mn.zonas().is_empty(), "sin pelea no hay armas a la vista"); s.raid = {"wait": 999.0, "left": 1, "n": 1, "boss": false, "lost": 0, "j": ""}; X.armas = ["rayos", "machete", "recortada"]; X.vendas = 3; X.vida = 40.0; await seg(.3)
+	ok(await zona(1, "recortada") and g.P[1].arma == "recortada", "saca la recortada de la cintura"); var f := enemigo(1.6); f.hp = 90.0; await seg(.2); await foto("p_cinturon"); g.acc.tiros = 2; await poner(1, g.cabeza + g.mira * .4 + Vector3(0, -.2, 0))
+	for i in 2: await gatillo(1); await seg(.4)
+	ok(g.acc.tiros == 0 and f.hp < 90, "dos tiros y queda vacía (%d, %.1f, %s, %s)" % [g.acc.tiros, f.hp, g.P[1].tgt.k, g.P[1].arma]); ok(await zona(0, "cart") and g.P[0].hold != null and g.P[0].hold.has("cart"), "agarra cartuchos de la panza"); await poner(0, g.P[1].pos + Vector3(-.05, 0, 0)); await cuadros(3); ok(g.acc.tiros == 2 and g.P[0].hold == null, "recarga con la otra mano"); s.foes = []; await zona(1, "recortada"); ok(g.P[1].arma == "", "guarda el arma"); ok(await zona(1, "machete") and g.P[1].arma == "machete", "saca el machete de la espalda"); await zona(1, "machete")
+	# agarrar, revolear, golpear y tirar cosas
+	f = enemigo(.75); f.erase("_ag"); await seg(.05); await poner(1, Vector3(f.x, 1.2, f.z)); mandos[1].set_input("trigger_click", true); await cuadros(4); ok(mn.agarre[1] != null and f.has("_ag"), "agarra a un saqueador"); await foto("p_agarre"); var x0: float = f.x; var o: Vector3 = g.P[1].pos
+	for i in 5: await poner(1, o + Vector3(.13 * i, 0, 0))
+	mandos[1].set_input("trigger_click", false); await seg(.7); ok(mn.agarre[1] == null and f.x > x0 + .5, "lo revolea %.1f m" % (f.x - x0)); s.foes = []; f = enemigo(.8); await seg(.2); var hp: float = f.hp; await sacudir(1, g.cabeza + Vector3(0, -.2, 0), Vector3(f.x, 1.3, f.z), 5); ok(f.hp < hp, "pega una piña"); s.foes = []; f = enemigo(2.0); await seg(.2); hp = f.hp; g.P[1].hold = {"p": "arvejas", "n": 2}; await seg(.5); await sacudir(1, g.cabeza + Vector3(.1, -.05, .25), g.cabeza + Vector3(.1, .0, -.8), 5, true); ok(g.P[1].hold != null and g.P[1].hold.n == 1, "tira una sola lata"); await seg(.8); ok(f.hp < hp and mn.proy.is_empty(), "le pega con la lata: %.1f" % f.hp); g.P[1].hold = null
+	# vendarse, levantar las manos, comer
+	await zona(1, "venda"); ok(g.P[1].hold != null and g.P[1].hold.has("vd"), "agarra la venda"); await poner(0, g.cabeza + g.mira * .4 + Vector3(-.1, -.3, 0)); var br: Vector3 = g.P[0].pos - g.P[0].d * .13; var v0: float = X.vida
+	for i in 60:
+		if g.P[1].hold == null: break
+		await poner(1, br + Vector3(.07 if i % 2 else -.07, .02, 0))
+	ok(X.vida > v0 + 30, "se venda el brazo: %d" % X.vida); f._cp = 0.0; await poner(0, g.cabeza + Vector3(-.3, .25, -.2), Vector3.UP); await poner(1, g.cabeza + Vector3(.3, .25, -.2), Vector3.UP); await seg(1.0); ok(f._cp > 2, "levanta las manos y se la creen"); await quieto(); X.vida = 50.0; g.P[1].hold = {"p": "galletas", "n": 1}; await poner(1, mn.boca()); await seg(.4); ok(X.vida > 50 and g.P[1].hold == null, "come con la mano"); g.P[1].hold = {"p": "agua", "n": 1}; await poner(1, g.cabeza + g.mira * .4 + Vector3(0, -.3, 0)); await seg(1.2); var top: Vector3 = g.P[1].pos + Vector3(0, .1, 0)
+	for i in 6: await poner(0, top + Vector3(0, .06 if i % 2 else -.02, 0))
+	ok(g.P[1].hold.get("dest", false), "destapa la botella"); await poner(1, mn.boca()); await seg(.4); ok(g.P[1].hold == null, "toma de la botella")
+	# saludar y chocar los cinco
+	var c: Dictionary = s.spawn(); c.x = 4.0; c.z = -4.2; c.st = "queue"; c.w = 0.0; c.list = []; await seg(.3)
+	for i in 24: await poner(1, g.cabeza + Vector3(.25 + (.14 if (i / 3) % 2 else -.14), .02, -.35), Vector3.UP)
+	ok(S.st.get("saludos", 0) == 1, "saluda y le contestan"); c.st = "out"; c.x = 4.0; c.z = -3.1; c.ang = 0.0; mn.ofrece_choque(c); await seg(.6); await foto("p_choca"); await poner(1, g.acc.mano_de(c)); await cuadros(3); ok(S.st.get("choques", 0) == 1, "choca los cinco"); pa.da({"masc": "perro"}); await seg(.2); await poner(0, g.cabeza + Vector3(-.3, -.5, -.2)); await poner(1, g.cabeza + Vector3(.2, .3, -.1), Vector3.UP); await seg(1.0); ok(pa.mascota.get("orden") == "ven", "llama al perro con la mano"); await poner(1, g.cabeza + Vector3(.2, -.5, -.3))
+	# rendición y herido
+	await quieto(); s.hire("limpieza"); var e: Dictionary = S.staff[-1]; e.her = 2; e.x = 4.0; e.z = -3.6; await seg(.1); await apuntar(1, Vector3(e.x, 1.1, e.z)); ok(g.P[1].tgt.k == "emp", "ve al empleado herido"); await gatillo(1); ok(e.her == 0, "lo venda"); S.staff = []
+	# decorar: rodillo, cartel, foto
+	await quieto(); var D: Vector2i = s.dim(); await mirar(Vector3(D.x / 2.0, 0, -D.y + 2.2), Vector3(D.x / 2.0, 1.5, -D.y)); g.alternar_tableta(); await tocar_boton(g.tabP, "tdecorar"); await foto("p_decorar"); await tocar_boton(g.tabP, "ro4"); ok(g.P[1].hold != null and g.P[1].hold.has("rod") and not g.tabP.on, "agarra el rodillo"); await apuntar(1, Vector3(D.x / 2.0 - .5, 1.4, -D.y)); ok(g.P[1].tgt.k == "pared", "apunta a la pared"); mandos[1].set_input("trigger_click", true); await cuadros(2)
+	for i in 20: await apuntar(1, Vector3(D.x / 2.0 - .5 + i * .06, 1.4 + sin(i * .8) * .25, -D.y))
+	mandos[1].set_input("trigger_click", false); await foto("p_pintura"); await seg(3.4); ok(X.pint != null and X.pint.w.size() > 300 and g.deco.pared.get_used_rect().size.x > 30, "pinta la pared"); g.P[1].hold = {"rod": 1}; await apuntar(1, Vector3(D.x / 2.0, 0, -D.y + 1.2)); await gatillo(1, .2); ok(g.deco.piso.get_used_rect().size.x > 3, "pinta el piso"); g.P[1].hold = {"cua": g.deco.cartel_nuevo()}; await apuntar(1, Vector3(D.x / 2.0, 1.6, -D.y)); await gatillo(1); ok(g.deco.nodos.size() == 1 and g.P[1].hold == null, "cuelga un cartel"); await mirar(Vector3(D.x / 2.0, 0, -D.y + 1.4), Vector3(D.x / 2.0, 1.5, -D.y)); await apuntar(1, Vector3(D.x / 2.0 - .3, 1.6, -D.y)); ok(g.P[1].tgt.k == "pizarra", "apunta al cartel"); mandos[1].set_input("trigger_click", true); await cuadros(2)
+	for i in 30: await apuntar(1, Vector3(D.x / 2.0 - .3 + i * .02, 1.6 + sin(i * .7) * .12, -D.y))
+	mandos[1].set_input("trigger_click", false); await foto("p_cartel"); await seg(2.6); ok(g.deco._imagen(X.cuad[0]).get_pixel(256, 128).r < .9 or X.cuad[0].img.size() > 700, "lo escribe con la mano"); g.P[1].hold = {"cam": 1}; await apuntar(1, Vector3(4, 1.2, -3)); await gatillo(1); await seg(.6)
+	if DisplayServer.get_name() != "headless": ok(X.cuad.any(func(z): return z.t == "foto"), "saca una foto")
+	mandos[1].set_input("grip_click", true); await cuadros(2); mandos[1].set_input("grip_click", false); await cuadros(2); ok(g.P[1].hold == null, "guarda la cámara")
+	# marca propia, desafíos y ajustes
+	await quieto(); g.alternar_tableta(); await tocar_boton(g.tabP, "tmarca"); await tocar_boton(g.tabP, "sab3"); await tocar_boton(g.tabP, "lanza"); ok(X.marca != null and X.marca.sab == 3, "lanza su marca"); await cuadros(6); await foto("p_marca"); await tocar_boton(g.tabP, "textras"); await foto("p_extras"); await tocar_boton(g.tabP, "tajustes"); await tocar_boton(g.tabP, "pg"); await tocar_boton(g.tabP, "pg"); await tocar_boton(g.tabP, "dif2"); ok(X.dif == 2, "elige la dificultad"); await foto("p_ajustes"); X.dif = 1; await tocar_boton(g.tabP, "tpersonal"); await tocar_boton(g.tabP, "tviajes"); await foto("p_viajes"); g.cerrar_tableta()
+	# bestia
+	await quieto(); await mirar(Vector3(2.0, 0, -1.5), Vector3(1.75, 1.2, -.2)); pa.vi.llega_bestia(); pa.vi.bes.x = -8.0; await seg(.2); ok(await al(1, "tablero", Vector3(1.75, 1.15, -.2)), "llega al tablero"); await gatillo(1); ok(pa.apagon > 0, "apaga todo"); await gatillo(1); ok(pa.apagon <= 0, "vuelve a prender"); await mirar(Vector3(4, 0, 1.2), Vector3(4, 2.6, 8)); pa.vi.bes.x = 4.0; await zona(1, "rayos"); await apuntar(1, Vector3(4, 2.8, 8)); ok(g.P[1].tgt.k == "bestia", "apunta a la bestia"); hp = pa.vi.bes.hp; await foto("p_bestia"); await gatillo(1); ok(pa.vi.bes.hp < hp, "le dispara (%s, %s, %.2f)" % [g.P[1].tgt.k, g.P[1].arma, g.cool]); await quieto()
+	# sótano, pesadilla, sucursal, feria y camión
+	S.dep = 1
+	S.phase = "closed"
+	pa.nocheT = -2
+	s.layoutChanged()
+	g.sucio = 2
+	await seg(.3)
+	await mirar(Vector3(-3.4, 0, -1.3), Vector3(-5, 1.1, -1.3))
+	ok(await al(1, "tapia", Vector3(-4.9, 1.0, -1.3)), "encuentra la puerta tapiada")
+	await foto("p_tapia")
+	await gatillo(1, 8.0)
+	ok(X.tapia == 0, "arranca las tablas: %d" % X.tapia)
+	X.salio = 0
+	await gatillo(1)
+	await seg(1.4)
+	var v = g.acc.sitio
+	ok(v != null and v.k == "sotano", "baja al sótano")
+	v.foes = []
+	for q in v.cofres: v.abre(q, 9)
+	await cuadros(4); ok(g.acc.dlg.on, "lee los papeles"); await foto("p_papeles"); g.acc.volver(true); await seg(1.4); ok(X.sot == 1, "descubre el primer subsuelo"); g.cerrar_tableta(); g.acc.viajar("pesadilla"); await seg(1.4); v = g.acc.sitio; ok(v != null and v.k == "pesadilla", "sueña"); await mirar(Vector3(1.5, 0, -18.4), Vector3(1.5, .9, -20)); ok(await al(1, "cofre", Vector3(1.5, .9, -20)), "llega al teléfono"); await gatillo(1, 1.4); await cuadros(4); ok(g.acc.dlg.on, "atiende"); await foto("p_telefono"); await tocar_boton(g.acc.dlg, "o0"); await seg(1.4); ok(g.acc.sitio == null and X.sue == 1, "se despierta"); X.exp.subte = 4; pa.vi.abre_sucursal("subte"); pa.vi.surte(100000); g.acc.viajar("sucursal"); await seg(1.4); ok(g.acc.sitio != null and g.acc.sitio.k == "sucursal", "visita la sucursal"); await mirar(Vector3(7.6, 0, 2.2), Vector3(2, 1, -1.4)); await foto("p_sucursal"); g.acc.volver(true); await seg(1.4)
+	g.acc.viajar("feria"); await seg(1.4); var fe = g.acc.feria; ok(fe.aca(), "va a la feria"); await mirar(Vector3(2.2, 0, -.6), Vector3(2.2, 1.4, -2.8)); ok(await al(1, "puesto", Vector3(2.2, 1.4, -2.8)), "apunta al puesto"); await gatillo(1); ok(fe.juego == "tiro", "empieza el tiro al blanco"); var n := 0
+	while fe.puntos < 6 and n < 60:
+		n += 1
+		for q in fe.patos:
+			if q.v: await apuntar(1, q.p); await gatillo(1); break
+		await cuadros(1)
+	ok(fe.puntos >= 6, "les pega a los patos: %d" % fe.puntos); await foto("p_tiro"); fe.t = .1; await seg(.4); ok(X.tick > 0 and fe.juego == "", "gana boletos: %d" % X.tick); await mirar(Vector3(6.2, 0, -.9), Vector3(6.2, 1.2, -2.7)); await apuntar(1, Vector3(6.2, 1.2, -2.72)); await gatillo(1); await gatillo(1); ok(g.P[1].hold != null and g.P[1].hold.has("pel"), "agarra una pelota"); await foto("p_latas"); await seg(.4); await sacudir(1, g.cabeza + Vector3(0, -.2, .1), g.cabeza + Vector3(0, -.12, -.6), 6, true); ok(mn.proy.size() == 1, "tira la pelota"); await seg(1.0); mn.proy.append({"p": fe.latas[1].p + Vector3(0, 0, .3), "v": Vector3(0, 0, -5), "t": 0.0, "g": 0.0, "k": "pel"}); await seg(.4); ok(fe.puntos > 0, "voltea latas: %d" % fe.puntos); await mirar(Vector3(9.6, 0, -1.4), Vector3(9.6, 1.4, -2.3)); fe.juego = ""; await tocar_boton(fe.maq, "j"); ok(fe.juego == "maq", "arranca la maquinita"); await seg(3); await foto("p_maquina"); ok(fe.puntos > 0 or fe.bala.size() > 0, "se juega"); fe.vidas = 0; await seg(.3); X.tick = 99; await mirar(Vector3(3.6, 0, .8), Vector3(3.6, 1.2, 2.8)); await apuntar(1, Vector3(3.6, 1.2, 2.6)); await gatillo(1); await cuadros(4); await tocar_boton(g.acc.dlg, "o0"); ok(X.prem.has("oso"), "canjea un premio"); pa.despues(); g.acc.volver(true); await seg(1.4)
+	g.cerrar_tableta(); X.salio = 0; X.tal.camion = 1; g.acc.viajar("fabrica"); await seg(1.4); v = g.acc.sitio; ok(v != null and v.k == "ruta", "sube al camión"); await poner(1, v.VOL + Vector3(.2, 0, 0), Vector3(0, 0, -1)); mandos[1].set_input("trigger_click", true); await cuadros(2); ok(v.toma.size() == 1, "agarra el volante"); await foto("p_ruta")
+	for i in 8: var a := -i * .12; await poner(1, v.VOL + Vector3(cos(a) * .2, sin(a) * .16, -sin(a) * .12), Vector3(0, 0, -1))
+	ok(v.giro > .4, "dobla con la mano: %.2f" % v.giro); mandos[1].set_input("trigger_click", false); await cuadros(2); v._emboscada(); await seg(2.5); await foto("p_emboscada"); ok(v.dist > 10 and v.foes.size() > 0, "avanza y lo emboscan"); v.foes = []; v.chapa = 100.0; X.vida = 100.0; v.dist = v.largo - 4; await seg(2.6); ok(g.acc.sitio != null and g.acc.sitio.k == "fabrica", "llega a la fábrica"); g.acc.volver(true); await seg(1.4); ok(absf(g.rig.position.y - g.altura()) < .01, "vuelve con los pies en el piso")
+	g.cerrar_tableta(); X.fin = "faro"; X.trof = ["patrona"]; g.reiniciar(true); await seg(1); ok(g.sim.pa.X.plus == 1 and g.sim.S.lvl == 1 and g.sim.pa.X.trof.has("patrona"), "partida nueva plus"); g.guardar()

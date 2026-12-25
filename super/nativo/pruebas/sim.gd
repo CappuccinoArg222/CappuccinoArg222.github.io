@@ -211,7 +211,7 @@ func vida() -> void: # la segunda tanda de reglas
 	while vi.bes and vi.bes.st != "ataca" and g < 4000: g += 1; vi.tick(.05)
 	ok(b.st == "ataca", "con las luces prendidas, ataca")
 	for i in 90: vi.hiere(5)
-	ok(b.st == "cae" and s.S.st.bestias == 1, "se la puede derribar"); X.exp.subte = 4; vi.abre_sucursal("subte"); vi.encarga(s.S.staff[0].id); vi.surte(50000); s.S.phase = "closed"; s.raid = null; p.golpes = null; vi.bes = null; s.endDay(); ok(X.suc != null and X.suc.ay > 0, "vende la sucursal")
+	ok(b.st == "cae" and s.S.st.bestias == 1, "se la puede derribar"); X.exp.subte = 4; vi.abre_sucursal("subte"); s.S.money = 1 << 32; s.S.staff = []; ok(s.hire("cajero"), "contrata"); vi.encarga(s.S.staff[0].id); vi.surte(50000); s.S.phase = "closed"; s.raid = null; p.golpes = null; vi.bes = null; s.endDay(); ok(X.suc != null and X.suc.ay > 0, "vende la sucursal")
 	for i in vi.NENE.size(): X.airD = -1; s.S.day = 60 + i; vi.radio(); p.charla.ops[2][1].call(); p.charla.ops[i % 2][1].call(); p.despues()
 	X.airD = 0; vi._aviso(); p.charla.ops[0][1].call(); ok(X.aviso != null, "aviso en la radio")
 	for i in 4: # el sótano se descubre de a un piso

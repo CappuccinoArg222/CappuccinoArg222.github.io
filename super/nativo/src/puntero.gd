@@ -1,7 +1,7 @@
 extends Node3D
 ## Un mando o una mano: de dónde sale el rayo, si está apretando y todo lo que se dibuja a su alrededor.
 var i := 0; var lado := "left"; var rig: XROrigin3D; var mando := XRController3D.new(); var agarre := XRController3D.new(); var modelo: MeshInstance3D
-var o := Vector3.ZERO; var d := Vector3.FORWARD; var pos := Vector3.ZERO; var tip := Vector3.ZERO; var on := false; var vivo := false; var es_mano := false; var hold = null; var tgt := {}; var scan = null; var press := false; var rep := 0.0; var nav = null; var drag = null; var tp := false; var mas := false; var poke := {}; var poked := 0.0; var near_ui = null; var kick := 0.0; var gun_tip = null; var limpio := 0; var antes := Vector3.ZERO
+var o := Vector3.ZERO; var d := Vector3.FORWARD; var pos := Vector3.ZERO; var tip := Vector3.ZERO; var on := false; var vivo := false; var es_mano := false; var hold = null; var tgt := {}; var scan = null; var press := false; var rep := 0.0; var nav = null; var drag = null; var tp := false; var mas := false; var poke := {}; var poked := 0.0; var near_ui = null; var kick := 0.0; var gun_tip = null; var limpio := 0; var arma := ""; var antes := Vector3.ZERO
 var J := PackedVector3Array(); var _perdida := 0.0; var _pin := false; var _hist := []; var _so := Vector3.INF; var _sd := Vector3.ZERO
 var gun: MeshInstance3D; var linea: MeshInstance3D; var punto: MeshInstance3D; var marca: MeshInstance3D; var aro: MeshInstance3D; var joy := Node3D.new(); var lab := Label3D.new()
 signal baja; signal sube; signal suelta; signal menu; signal arma_

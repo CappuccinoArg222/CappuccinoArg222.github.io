@@ -1,8 +1,8 @@
 extends "res://src/pantalla.gd"
-## Tableta de gestión: 16 pestañas. Port de super/src/ui.js.
+## Tableta de gestión: 19 pestañas. Port de super/src/ui.js.
 const Sim := preload("res://src/sim.gd")
 const E := preload("res://src/extra.gd"); const H := preload("res://src/historia.gd")
-const TABS := [["inicio", "Inicio"], ["compras", "Compras"], ["precios", "Precios"], ["licencias", "Licencias"], ["muebles", "Muebles"], ["local", "Local"], ["personal", "Personal"], ["mejoras", "Mejoras"], ["banco", "Banco"], ["objetivos", "Objetivos"], ["online", "Online"], ["paramo", "Páramo"], ["taller", "Taller"], ["barrio", "Barrio"], ["viajes", "Viajes"], ["ajustes", "Ajustes"]]
+const TABS := [["inicio", "Inicio"], ["compras", "Compras"], ["precios", "Precios"], ["licencias", "Licencias"], ["muebles", "Muebles"], ["local", "Local"], ["personal", "Personal"], ["mejoras", "Mejoras"], ["banco", "Banco"], ["objetivos", "Objetivos"], ["online", "Online"], ["paramo", "Páramo"], ["taller", "Taller"], ["barrio", "Barrio"], ["viajes", "Viajes"], ["marca", "Marca propia"], ["decorar", "Decorar"], ["extras", "Desafíos"], ["ajustes", "Ajustes"]]
 var tab := "inicio"; var page := 0; var cart := {}; var cat := ""; var sum = null; var sure: Variant = null; var viaje = null; var sim: Sim; var S: Dictionary
 func pk(c: float) -> String: return Datos.pesoK(roundi(c))
 func ps(c: int) -> String: return Datos.peso(c)
@@ -10,9 +10,9 @@ func ir(t: String) -> void: tab = t; page = 0; sucia = true
 func pinta() -> void:
 	sim = app.sim; S = sim.S; fondo(C.bg); draw_rect(Rect2(0, 0, 220, 800), col(C.side)); title("SÚPER BARRIO", 110, 38, 27, C.gold, "center", 200)
 	for i in TABS.size():
-		var k: String = TABS[i][0]; var y := 64 + i * 46; var on := tab == k; btn("t" + k, "", 10, y, 200, 42, ir.bind(k), {"bg": C.bg if on else C.side2, "r": 12}); text(TABS[i][1], 28, y + 22, 21, C.gold if on else C.ink, "left", 160, 700)
+		var k: String = TABS[i][0]; var y := 62 + i * 38.6; var on := tab == k; btn("t" + k, "", 10, y, 200, 35, ir.bind(k), {"bg": C.bg if on else C.side2, "r": 10}); text(TABS[i][1], 28, y + 18, 19, C.gold if on else C.ink, "left", 160, 700)
 		var d: int = S.orders.size() if k == "online" else (Datos.LIC.filter(func(l): return not S.lic.has(l.id) and l.lvl <= S.lvl and l.cost <= S.money).size() if k == "licencias" else _aviso(k))
-		if d: rect(168, y + 8, 32, 26, C.red, 13); text(d, 184, y + 22, 18, "#ffffff", "center", 28, 700)
+		if d: rect(168, y + 5, 32, 25, C.red, 12); text(d, 184, y + 18, 17, "#ffffff", "center", 28, 700)
 	rect(236, 14, 1028, 62, C.card); title(pk(S.money), 256, 46, 36, C.red if S.money < 0 else C.green); text("Día %d" % S.day, 520, 46, 24, C.ink, "left", 120, 700); text(reloj(S.t), 640, 46, 24, C.soft); text("Nivel %d" % S.lvl, 750, 46, 24, C.ink, "left", 120, 700); rect(868, 36, 200, 20, C.line, 10); rect(868, 36, maxf(20, 200 * S.xp / Datos.need(S.lvl)), 20, C.gold, 10)
 	text("Fama %d %%" % roundi(S.rep), 1090, 46, 22, C.green if S.rep > 60 else (C.ink if S.rep > 35 else C.red), "left", 110); btn("x", "X", 1206, 20, 50, 50, func(): app.cerrar_tableta(), {"bg": C.red, "px": 26})
 	if sum: resumen()
@@ -35,7 +35,7 @@ func cats() -> Array: # catálogo filtrado por licencia
 			for p in Datos.PROD:
 				if p.lic == l.id: icono(p, x + W / 2 - 20, 136, 40); break
 	if cat: title(Datos.lic(cat).name, 390, 112, 28, C.soft)
-	return Datos.PROD.filter(func(p): return S.lic.has(p.lic) and (not cat or p.lic == cat))
+	return sim.products().filter(func(p): return not cat or p.lic == cat)
 
 func inicio() -> void:
 	var t: Dictionary = S.today; var fase: String = S.phase; head("Tu supermercado", {"pre": "Cerrado: prepará todo con calma, el reloj no corre", "open": "%d clientes ahora" % sim.cust.size(), "closing": "Cerrando: terminá de atender", "closed": "Jornada terminada"}[fase])
@@ -122,9 +122,11 @@ func personal() -> void:
 	for k in Datos.ROLES:
 		var r: Dictionary = Datos.ROLES[k]; var x := 240 + i * 205; var n := sim.cuantos(k); var ok: bool = S.lvl >= r.lvl; i += 1; rect(x, 140, 196, 210, C.card); title(r.name, x + 98, 166, 23, C.ink, "center", 180); _parrafo(r.info, x + 98, 198, 172, 17, C.soft); text("%d de %d · %s/día" % [n, r.max, pk(r.wage)], x + 98, 270, 17, C.ink, "center", 180); btn("h" + k, pk(r.hire) if ok else "Nivel %d" % r.lvl, x + 14, 294, 168, 44, func(): sim.hire(k), {"on": ok and S.money >= r.hire and n < r.max, "px": 20})
 	lista(S.staff, 6, func(s, j):
-		var y: int = 364 + j * 61; rect(240, y, 1016, 56, C.card, 10); text(s.name, 260, y + 29, 22, C.ink, "left", 170, 700); text(Datos.ROLES[s.role].name, 440, y + 29, 20, C.soft, "left", 220)
+		var y: int = 364 + j * 61; var R: Array = E.RASGOS[s.get("ras", "charla")]; var malo: bool = S.staff.any(func(o): return s.get("am", {}).get(str(o.id), 0) <= -50); rect(240, y, 1016, 56, C.card, 10); text(s.name, 256, y + 19, 20, C.ink, "left", 150, 700); text(Datos.ROLES[s.role].name, 256, y + 41, 15, C.soft, "left", 150); text(R[0] + (" · HERIDO %d días" % s.her if s.get("her", 0) > 0 else (" · en la sucursal" if s.get("suc", false) else "")), 412, y + 19, 18, C.red if s.get("her", 0) > 0 else C.gold, "left", 250, 700); text(R[1], 412, y + 41, 14, C.soft, "left", 250)
 		for k in 5: rect(670 + k * 26, y + 18, 20, 20, C.gold if k < s.lvl else C.line, 10)
-		text(pk(sim.wage(s)) + " por día", 820, y + 29, 18, C.soft, "left", 150); btn("tr%d" % s.id, "Capacitar " + pk(sim.trainCost(s)) if s.lvl < 5 else "Al máximo", 970, y + 6, 180, 44, func(): sim.train(s), {"on": s.lvl < 5 and S.money >= sim.trainCost(s), "px": 17}); var q: bool = str(sure) == str(s.id); btn("fi%d" % s.id, "¿Seguro?" if q else "Despedir", 1158, y + 6, 92, 44, func(): _despedir(s, q), {"bg": C.red if q else C.mute, "px": 15}))
+		if malo: btn("pz%d" % s.id, "Asado de paz " + pk(8000), 806, y + 8, 158, 40, func(): sim.pa.vi.paces(s), {"on": S.money >= 8000, "px": 14, "bg": C.blue})
+		else: text(pk(sim.wage(s)) + " por día", 820, y + 29, 18, C.soft, "left", 150)
+		btn("tr%d" % s.id, "Capacitar " + pk(sim.trainCost(s)) if s.lvl < 5 else "Al máximo", 970, y + 6, 180, 44, func(): sim.train(s), {"on": s.lvl < 5 and S.money >= sim.trainCost(s), "px": 17}); var q: bool = str(sure) == str(s.id); btn("fi%d" % s.id, "¿Seguro?" if q else "Despedir", 1158, y + 6, 92, 44, func(): _despedir(s, q), {"bg": C.red if q else C.mute, "px": 15}))
 	if S.staff.is_empty(): text("Todavía trabajás solo. El primer cajero se puede contratar en el nivel 7.", 748, 460, 22, C.soft, "center", 900)
 func _despedir(s: Dictionary, q: bool) -> void:
 	if q: sim.fire(s); sure = null
@@ -167,12 +169,17 @@ func _fila(i: int, t: String, d: String, k: String, vals: Array) -> void:
 	for j in vals.size(): var v: Variant = vals[j][1]; var on: bool = str(app.opt[k]) == str(v); btn(k + str(j), vals[j][0], 748 + j * W, y + 9, W - 8, 48, func(): app.opt[k] = v; app.guardar_opciones(), {"bg": C.green if on else C.off, "fg": "#ffffff" if on else C.ink, "px": 19})
 func ajustes() -> void:
 	head("Ajustes")
-	if page == 0:
+	if page > 2: page = 0
+	if page == 2:
+		_fila(0, "Armas", "En la cintura y la espalda, o siempre en la mano", "fund", [["En el cuerpo", 1], ["En la mano", 0]]); _fila(1, "Cámara lenta", "Un golpe perfecto frena el tiempo", "lento", [["Sí", 1], ["No", 0]]); _fila(2, "Camión", "Manejar puede marear: también podés ir directo", "ruta", [["Manejar", 1], ["Ir directo", 0]]); _fila(3, "Voces", "Volumen", "voz", [["No", 0.0], ["Bajas", .45], ["Altas", .9]])
+		var y := 432; rect(240, y, 1016, 96, C.card, 12); text("Dificultad de esta partida", 260, y + 26, 22, C.ink, "left", 460, 700); text(E.DIF[int(sim.pa.X.dif)][4], 260, y + 56, 17, C.soft, "left", 480)
+		for j in 3: btn("dif%d" % j, E.DIF[j][0], 748 + j * 166, y + 18, 158, 58, func(): sim.pa.X.dif = j, {"bg": C.green if sim.pa.X.dif == j else C.off, "fg": "#ffffff" if sim.pa.X.dif == j else C.ink, "px": 18})
+	elif page == 0:
 		_fila(0, "Postura", "Automática detecta si estás sentado y ajusta la altura", "post", [["Automática", "auto"], ["Parado", "no"], ["Sentado", "si"]]); _fila(1, "Mover con las manos", "Pellizcá en el aire y arrastrá, como una palanca", "nav", [["Sí", 1], ["No", 0]]); _fila(2, "Mano que camina", "La otra mano gira", "zurdo", [["Izquierda", 0], ["Derecha", 1]]); _fila(3, "Dirección de la palanca", "Hacia dónde es adelante, con mandos", "dir", [["Mando", "mano"], ["Mirada", "cabeza"]])
 		_fila(4, "Giro", "Por pasos marea menos", "turn", [["30°", 30], ["45°", 45], ["Suave", 0]]); _fila(5, "Teletransporte", "Saltar al punto del piso que tocás", "move", [["Sí", "smooth"], ["No", "walk"], ["Solo saltar", "tele"]]); _fila(6, "Viñeta", "Oscurece los bordes al moverte", "vig", [["Sí", 1], ["No", 0]])
 	else:
 		_fila(0, "Velocidad", "Al caminar", "vel", [["Lenta", .7], ["Normal", 1.0], ["Rápida", 1.35]]); _fila(1, "Cobro", "Rápido: el importe y el vuelto se completan solos", "fast", [["Real", 0], ["Rápido", 1]]); _fila(2, "Asaltos", "Sin asaltos ni bichos, el juego es tranquilo", "foes", [["Sí", 1], ["No", 0]]); _fila(3, "Radio", "Volumen de la música", "music", [["No", 0.0], ["Baja", .2], ["Media", .4], ["Alta", .8]]); _fila(4, "Efectos", "Volumen", "sfx", [["No", 0.0], ["Bajo", .35], ["Alto", .8]]); _fila(5, "Sangre", "Heridas y miembros cortados en las peleas", "gore", [["Sí", 1], ["No", 0]]); btn("cal", "Calibrar altura y centrar", 240, 594, 380, 56, func(): app.recentrar(), {"bg": C.blue})
-	btn("pg", "< Comodidad" if page else "Más ajustes >", 500, 672, 240, 56, func(): page = 0 if page else 1, {"bg": C.side2}); btn("gu", "Guardar ahora", 240, 672, 240, 56, func(): app.guardar(true), {"bg": C.blue}); var q: bool = str(sure) == "new"; btn("nw", "¿Borrar todo y empezar de cero?" if q else "Partida nueva", 1256 - (460 if q else 240), 672, 460 if q else 240, 56, func(): _nueva(q), {"bg": C.red if q else C.mute})
+	btn("pg", ["Juego >", "Aventura >", "Comodidad >"][page], 500, 672, 240, 56, func(): page = (page + 1) % 3, {"bg": C.side2}); btn("gu", "Guardar ahora", 240, 672, 240, 56, func(): app.guardar(true), {"bg": C.blue}); var q: bool = str(sure) == "new"; btn("nw", "¿Borrar todo y empezar de cero?" if q else "Partida nueva", 1256 - (460 if q else 240), 672, 460 if q else 240, 56, func(): _nueva(q), {"bg": C.red if q else C.mute})
 func _nueva(q: bool) -> void:
 	if q: sure = null; app.reiniciar()
 	else: sure = "new"
@@ -180,7 +187,7 @@ func resumen() -> void:
 	var r: Dictionary = sum; rect(300, 110, 900, 650, C.card, 24); title("Cierre del día %d" % r.day, 750, 160, 50, C.gold, "center"); var L := [["Ventas", r.rev], ["Costo de lo vendido", -r.cogs], ["Alquiler", -r.bills.alquiler], ["Luz", -r.bills.luz], ["Sueldos", -r.bills.sueldos], ["Cuotas", -r.bills.cuotas]]; var R := [["Clientes", r.cust], ["Productos", r.units], ["Se fueron por la cola", r.lost], ["Lo vieron caro", r.pricey], ["No encontraron", r.missing], ["Fama", "%d %%" % r.rep]]
 	for i in 6: text(L[i][0], 350, 226 + i * 42, 23, C.soft); text(ps(L[i][1]), 740, 226 + i * 42, 23, C.red if L[i][1] < 0 else C.ink, "right", 190, 700); text(R[i][0], 800, 226 + i * 42, 23, C.soft, "left", 250); text(R[i][1], 1150, 226 + i * 42, 23, C.red if i > 1 and i < 5 and R[i][1] > 0 else C.ink, "right", 120, 700)
 	rect(350, 480, 390, 70, "#34421f" if r.net >= 0 else "#55261a"); text("Ganancia", 370, 516, 24); title(ps(r.net), 724, 516, 32, C.green if r.net >= 0 else C.red, "right", 220)
-	text("El banco te rescató con $ 300, pero perdiste personal y fama." if r.help else ("Consejo: faltó mercadería. Tené al menos una caja de reserva de cada producto." if r.missing > r.cust * .3 else ("Consejo: la cola fue larga. Sumá una caja o un cajero." if r.lost > 3 else ("Consejo: bajá los precios que marcan Caro." if r.pricey > r.cust * .5 else ("Consejo: revisá sueldos y luz, y no compres de más." if r.net < 0 else "¡Buen trabajo! El barrio habla bien de vos.")))), 750, 596, 22, C.ink, "center", 820); btn("ok", "Empezar el día %d" % S.day, 540, 650, 420, 76, func(): sum = null, {"px": 30})
+	text("El banco te rescató con $ 300, pero perdiste personal y fama." if r.help else ("Consejo: faltó mercadería. Tené al menos una caja de reserva de cada producto." if r.missing > r.cust * .3 else ("Consejo: la cola fue larga. Sumá una caja o un cajero." if r.lost > 3 else ("Consejo: bajá los precios que marcan Caro." if r.pricey > r.cust * .5 else ("Consejo: revisá sueldos y luz, y no compres de más." if r.net < 0 else "¡Buen trabajo! El barrio habla bien de vos.")))), 750, 596, 22, C.ink, "center", 820); btn("ok", "Empezar el día %d" % S.day, 540, 650, 420, 76, func(): _amanece(r), {"px": 30})
 func _parrafo(t: String, x: float, y: float, W: float, px: int, c: Variant) -> void:
 	var l := ""; var k := 0
 	for p in t.split(" "):
@@ -219,7 +226,7 @@ func taller() -> void:
 	if page < 2:
 		var l: Array = E.TALLER.slice(page * 8, page * 8 + 8)
 		for i in l.size():
-			var e: Array = l[i]; var x: int = 240 + (i % 2) * 512; var y: int = 140 + (i / 2) * 144; var tope: bool = pa.tope(e); rect(x, y, 504, 134, C.card); title(e[1], x + 20, y + 30, 26, C.ink, "left", 330); text(e[2], x + 20, y + 62, 18, C.soft, "left", 464); var n: int = X[e[0]] if e[0] in ["vendas", "nafta"] else (X.minas.size() if e[0] == "minas" else pa.nivel(e[0])); text("Tenés %d de %d" % [n, e[5]], x + 20, y + 104, 18, C.soft, "left", 150); text("%d chatarra · %s" % [pa.chatarra(e), pk(e[4] * 100)], x + 488, y + 30, 18, C.ink, "right", 200); btn("f" + e[0], "Al máximo" if tope else "Fabricar", x + 326, y + 80, 162, 44, func(): pa.fabrica(e), {"on": hay and not tope and pa.puede(e), "px": 20})
+			var e: Array = l[i]; var x: int = 240 + (i % 2) * 512; var y: int = 140 + (i / 2) * 144; var tope: bool = pa.tope(e); rect(x, y, 504, 134, C.card); title(e[1], x + 20, y + 30, 26, C.ink, "left", 330); text(e[2], x + 20, y + 62, 18, C.soft, "left", 464); var n: int = X[e[0]] if e[0] in ["vendas", "nafta", "yodo"] else (X.minas.size() if e[0] == "minas" else pa.nivel(e[0])); text("Tenés %d de %d" % [n, e[5]], x + 20, y + 104, 18, C.soft, "left", 150); text("%d chatarra · %s" % [pa.chatarra(e), pk(e[4] * 100)], x + 488, y + 30, 18, C.ink, "right", 200); btn("f" + e[0], "Al máximo" if tope else "Fabricar", x + 326, y + 80, 162, 44, func(): pa.fabrica(e), {"on": hay and not tope and pa.puede(e), "px": 20})
 	else:
 		text("Semillas: tocá la que querés sembrar", 240, 152, 21, C.ink, "left", 600, 700); var i := 0
 		for k in E.SEMI: var x := 240 + i * 170; i += 1; btn("s" + k, "%s %d" % [E.SEMI[k], X.semi[k]], x, 172, 160, 60, func(): X._sem = k, {"on": X.semi[k] > 0, "bg": C.green if X.get("_sem", "") == k else C.side2, "px": 20})
@@ -227,7 +234,12 @@ func taller() -> void:
 		if X.mios.is_empty(): text("Todavía no tenés ninguna", 240, 306, 19, C.soft)
 		for j in mini(12, X.mios.size()): var o: String = X.mios[j]; var x: int = 240 + (j % 2) * 512; var y: int = 288 + (j / 2) * 70; rect(x, y, 504, 62, C.card, 10); text(E.OBJ[o][0], x + 16, y + 32, 20, C.ink, "left", 180, 700); btn("vo%d" % j, "Vender " + pk(E.OBJ[o][1] * .7), x + 206, y + 10, 150, 42, func(): pa.vende(o), {"px": 17}); btn("do%d" % j, "Desarmar +%d" % (E.OBJ[o][1] / 600), x + 362, y + 10, 134, 42, func(): pa.desarma(o), {"px": 16, "bg": C.blue, "on": hay})
 	for j in 3: btn("pg%d" % j, ["Armas y mochila", "Defensas", "Semillas y antigüedades"][j], 240 + j * 342, 736, 332, 52, func(): page = j, {"bg": C.gold if page == j else C.side2, "fg": C.dark if page == j else "#ffffff", "px": 20})
+func _amanece(r: Dictionary) -> void:
+	sum = null
+	if r.get("sueno", false): app.acc.viajar("pesadilla")
 func barrio() -> void:
+	if S.lvl >= 18: btn("bp", "Tu sucursal >" if page == 0 else "< El barrio", 1016, 744, 240, 46, func(): page = 1 - mini(page, 1), {"bg": C.blue, "px": 20})
+	if page: sucursal(); return
 	var pa = sim.pa; var X: Dictionary = pa.X; head("El barrio", "Cada obra trae 4 % más de clientes para siempre")
 	for i in E.BARRIO.size():
 		var b: Array = E.BARRIO[i]; var y := 140 + i * 98; var ya: bool = i < X.barrio; var toca: bool = i == X.barrio; rect(240, y, 1016, 90, "#34421f" if ya else C.card); title(b[0], 264, y + 30, 27, C.ink if ya or toca else C.soft, "left", 500); text(b[1], 264, y + 62, 19, C.soft, "left", 560)
@@ -235,13 +247,85 @@ func barrio() -> void:
 		else:
 			text("%s · %d chatarra" % [pk(b[2]), b[3]], 1040 if toca else 1236, y + 46, 19, C.soft, "right", 260)
 			if toca: btn("ob", "Nivel %d" % b[4] if S.lvl < b[4] else "Hacer la obra", 1056, y + 22, 184, 48, func(): pa.obra(), {"on": _aviso("barrio") > 0, "px": 20})
-func viajes() -> void:
-	var pa = sim.pa; var X: Dictionary = pa.X; head("Viajes", "Vida %d · vendas %d · mochila %d lugares" % [X.vida, X.vendas, 12 + 4 * pa.nivel("mochila")]); var i := 0
-	for k in E.LUGAR:
-		var L: Dictionary = E.LUGAR[k]; var x := 240 + i * 342; i += 1; var no: String = app.acc.puede(k); rect(x, 140, 332, 250, C.card); title(L.name, x + 18, 174, 27, C.ink, "left", 296); var y := parrafo(L.d, x + 18, 208, 296, 18, C.soft); text("Se busca: " + L.obj.to_lower(), x + 18, y + 12, 17, C.gold, "left", 296); text("Fuiste %d veces" % X.exp.get(k, 0), x + 18, y + 40, 17, C.soft, "left", 296); btn("v" + k, no if no else "Salir", x + 18, 326, 296, 50, func(): app.acc.viajar(k), {"on": no == "", "px": 21})
-	btn("ref", "Subir al refugio", 240, 404, 332, 60, func(): app.acc.viajar("refugio"), {"bg": C.blue, "on": app.acc.puede("refugio") == ""}); text("Descansá y mostrá lo que encontraste", 592, 434, 19, C.soft, "left", 640)
-	if viaje == null: text("Una salida por día, con el súper cerrado. Traé lo que entre en la mochila.", 240, 510, 20, C.soft, "left", 1000); return
-	rect(240, 480, 1016, 300, C.card); title("Última salida: %s" % E.LUGAR[viaje.k].name, 262, 512, 27, C.green if viaje.bien else C.red, "left", 640); text("%s%d de chatarra · %d vendas · %d nafta" % ["" if viaje.bien else "Perdiste %d bultos · " % viaje.perdidos, viaje.g.chat, viaje.g.vendas, viaje.g.nafta], 1236, 512, 18, C.soft, "right", 480)
-	for j in mini(20, viaje.l.size()): var b: Dictionary = viaje.l[j]; text("· " + ("%d × %s" % [b.n, Datos.BY[b.p].name] if b.has("p") else (E.OBJ[b.o][0] if b.has("o") else "Semillas de " + E.SEMI[b.s].to_lower())), 262 + (j / 5) * 246, 556 + (j % 5) * 34, 18, C.ink, "left", 236)
-	if viaje.obj: text("Encontraste: " + E.LUGAR[viaje.k].obj, 262, 748, 20, C.gold, "left", 700, 700)
 
+const CORTO := {"perfumeria": "perfumería", "limpieza": "limpieza"}
+func viajes() -> void:
+	var pa = sim.pa; var X: Dictionary = pa.X; head("Viajes", "Vida %d · vendas %d · mochila %d lugares" % [X.vida, X.vendas, 12 + 4 * pa.nivel("mochila")])
+	if viaje != null: btn("vp", "Última salida >" if page == 0 else "< Lugares", 1016, 744, 240, 46, func(): page = 1 - mini(page, 1), {"bg": C.blue, "px": 20})
+	if page and viaje != null: _salida(); return
+	var i := 0
+	for k in E.LUGAR:
+		var L: Dictionary = E.LUGAR[k]; var x := 240 + (i % 3) * 342; var y := 136 + (i / 3) * 214; i += 1; var no: String = app.acc.puede(k); rect(x, y, 332, 204, C.card); title(L.name, x + 16, y + 28, 25, C.ink, "left", 250); text("%d" % X.exp.get(k, 0), x + 316, y + 28, 20, C.gold, "right"); parrafo(L.d, x + 16, y + 56, 300, 16, C.soft); text("Se busca: " + L.obj.to_lower(), x + 16, y + 126, 15, C.gold, "left", 300); btn("v" + k, no if no else ("Salir en camión" if L.has("cam") else "Salir"), x + 16, y + 148, 300, 46, func(): app.acc.viajar(k), {"on": no == "", "px": 19})
+	var o := [["refugio", "Subir al refugio"], ["feria", "Ir a la feria"], ["sotano", "Bajar al sótano"], ["sucursal", "Visitar la sucursal"]]
+	for j in 4: var no: String = app.acc.puede(o[j][0]); btn("v" + o[j][0], o[j][1], 240 + j * 256, 568, 248, 54, func(): app.acc.viajar(o[j][0]), {"bg": C.blue, "on": no == "", "px": 19}); text(no, 364 + j * 256, 638, 15, C.soft, "center", 240)
+	var l: Array = pa.vi.libres(); text("Te acompaña en la próxima salida", 240, 676, 20, C.ink, "left", 500, 700); btn("ac0", "Nadie", 240, 692, 120, 44, func(): X.acom = null, {"bg": C.green if X.acom == null else C.off, "px": 17})
+	for j in mini(5, l.size()): var e: Dictionary = l[j]; btn("ac%d" % e.id, e.name, 368 + j * 128, 692, 120, 44, func(): X.acom = e.id, {"bg": C.green if X.acom == e.id else C.off, "px": 17})
+	if l.is_empty(): text("Contratá a alguien y puede venir a pelear con vos", 376, 714, 17, C.soft, "left", 600)
+func _salida() -> void:
+	rect(240, 140, 1016, 560, C.card); title("Última salida: %s" % E.lugar(viaje.k).name, 262, 176, 29, C.green if viaje.bien else C.red, "left", 640); text("%s%d de chatarra · %d vendas · %d nafta" % ["" if viaje.bien else "Perdiste %d bultos · " % viaje.perdidos, viaje.g.chat, viaje.g.vendas, viaje.g.nafta], 1236, 176, 18, C.soft, "right", 480)
+	for j in mini(24, viaje.l.size()): var b: Dictionary = viaje.l[j]; text("· " + ("%d × %s" % [b.n, Datos.BY[b.p].name] if b.has("p") else (E.OBJ[b.o][0] if b.has("o") else "Semillas de " + E.SEMI[b.s].to_lower())), 262 + (j / 8) * 326, 236 + (j % 8) * 42, 20, C.ink, "left", 310)
+	if viaje.obj: text("Encontraste: " + E.lugar(viaje.k).obj, 262, 660, 22, C.gold, "left", 900, 700)
+func sucursal() -> void:
+	var vi = sim.pa.vi; var X: Dictionary = sim.pa.X; head("Tu sucursal", "Un segundo local que vende solo, si lo surtís y ponés a alguien a cargo")
+	if X.suc == null:
+		var i := 0
+		for k in ["farmacia", "subte"]:
+			var no: String = vi.puede_sucursal(k); var x := 240 + i * 512; i += 1; rect(x, 150, 504, 250, C.card); title(E.LUGAR[k].name, x + 22, 190, 30, C.ink, "left", 460); parrafo("Limpiala de bichos con cuatro expediciones y abrí tu segundo local ahí mismo.", x + 22, 230, 460, 19, C.soft); btn("su" + k, no if no else "Abrir por " + pk(350000), x + 22, 326, 300, 54, func(): vi.abre_sucursal(k), {"on": no == "", "px": 21})
+		return
+	var u: Dictionary = X.suc; rect(240, 150, 1016, 150, C.card); title("Sucursal en: " + E.LUGAR[u.k].name, 262, 186, 28); text("Mercadería por valor de " + pk(u.st), 262, 228, 22, C.ink if u.st > 0 else C.red, "left", 500); text("Ayer vendió %s · en total %s" % [pk(u.ay), pk(u.tot)], 262, 264, 20, C.green, "left", 700)
+	text("Mandar mercadería", 240, 340, 22, C.ink, "left", 400, 700)
+	for j in 4: var c: int = [20000, 60000, 150000, 400000][j]; btn("st%d" % j, pk(c), 240 + j * 256, 362, 246, 56, func(): vi.surte(c), {"on": S.money >= c, "px": 22})
+	text("Quién está a cargo: cuanto mejor capacitado, más vende", 240, 462, 22, C.ink, "left", 900, 700); var l: Array = S.staff.filter(func(e): return not e.has("bot"))
+	for j in mini(12, l.size()): var e: Dictionary = l[j]; var on: bool = u.enc == e.id; btn("en%d" % e.id, "%s · nivel %d" % [e.name, e.lvl], 240 + (j % 4) * 256, 484 + (j / 4) * 62, 246, 54, func(): vi.encarga(null if on else e.id), {"bg": C.green if on else C.off, "px": 18})
+	if l.is_empty(): text("Primero contratá empleados", 240, 510, 20, C.soft)
+var rec := {}
+func marca() -> void:
+	var vi = sim.pa.vi; var X: Dictionary = sim.pa.X; var M_: Dictionary = E.MARCA; head("Marca propia", "Inventá un producto y ajustalo según lo que dice la gente")
+	if rec.is_empty(): rec = X.marca.duplicate() if X.marca else {"tipo": 0, "a": 0, "b": 0, "col": 0, "sab": 2, "pic": 0, "bri": 0, "cal": 1}
+	var fila := func(i: int, t: String, k: String, vals: Array) -> void:
+		var y := 136 + i * 70; rect(240, y, 676, 62, C.card, 12); text(t, 256, y + 31, 19, C.ink, "left", 110, 700); var W := 548.0 / vals.size()
+		for j in vals.size(): var on: bool = rec[k] == j; btn("%s%d" % [k, j], vals[j], 366 + j * W, y + 8, W - 6, 46, func(): rec[k] = j, {"bg": C.green if on else C.off, "fg": "#ffffff" if on else C.ink, "px": 16})
+	fila.call(0, "Producto", "tipo", M_.tipos.map(func(q): return q[0])); fila.call(1, "Nombre", "a", M_.a); fila.call(2, "", "b", M_.b); fila.call(3, "Sabor", "sab", M_.sabor); fila.call(4, "Picante", "pic", M_.pica); fila.call(5, "Brillo", "bri", M_.brillo); fila.call(6, "Calidad", "cal", M_.cal.map(func(q): return "%s %s" % [q[0], pk(q[1])]))
+	text("Etiqueta", 256, 652, 19, C.ink, "left", 110, 700)
+	for j in M_.col.size():
+		btn("col%d" % j, "", 366 + j * 91, 630, 85, 46, func(): rec.col = j, {"bg": M_.col[j]})
+		if rec.col == j: rect(366 + j * 91 + 30, 643, 24, 20, "#ffffff", 10)
+	var bg: String = M_.col[rec.col]; var fg := "#ffe9a0" if rec.col != 3 else "#2a1f14"; rect(936, 136, 320, 300, bg, 20); rect(936, 330, 320, 70, fg, 0); draw_circle(Vector2(1096, 236), 74, col(fg)); draw_circle(Vector2(1096, 236), 65, col(bg)); title(M_.a[rec.a], 1096, 212, 44, fg, "center", 124); title(M_.b[rec.b], 1096, 258, 44, fg, "center", 124); title(M_.tipos[rec.tipo][0], 1096, 366, 40, bg, "center", 300)
+	if X.marca: var g: float = vi.gusto(); text("La que vendés gusta un %d %%" % roundi(g * 100), 1096, 466, 21, C.green if g > .7 else (C.ink if g > .4 else C.red), "center", 320, 700); parrafo("Vendiste %d. Escuchá a los clientes: dicen qué le falta o qué le sobra." % S.st.get("propios", 0), 936, 500, 320, 18, C.soft)
+	else: parrafo("Cada barrio tiene su gusto. Lanzalo, escuchá lo que dicen los clientes al pagar y mejorá la receta. Después se compra y se repone como cualquier otro producto.", 936, 470, 320, 18, C.soft)
+	var c := 60000 if X.marca == null else 15000; var igual: bool = X.marca != null and X.marca == rec; btn("lanza", "Nivel 10" if S.lvl < 10 else ("Es la que ya vendés" if igual else ("Lanzar por " if X.marca == null else "Cambiar por ") + pk(c)), 936, 630, 320, 60, func(): vi.crear(rec), {"on": S.lvl >= 10 and S.money >= c and not igual, "px": 21})
+func decorar() -> void:
+	var D = app.deco; head("Decorar", "Elegí algo, cerrá la tableta y usalo con la mano"); text("Rodillo: pintá paredes y piso", 240, 150, 22, C.ink, "left", 600, 700)
+	for j in D.COLORES.size() + 1: var ult: bool = j == D.COLORES.size(); btn("ro%d" % j, "Sacar" if ult else "", 240 + j * 92.5, 168, 86, 62, func(): _da({"rod": j}), {"bg": C.off if ult else D.COLORES[j], "px": 16})
+	btn("cam", "Agarrar la cámara", 240, 256, 330, 60, func(): _da({"cam": 1}), {"bg": C.blue, "px": 21}); btn("car", "Cartel para escribir · " + pk(2000), 586, 256, 330, 60, _cartel, {"on": S.money >= 2000, "px": 20}); text("Para guardar algo, acercalo a tu panza y apretá", 936, 286, 16, C.soft, "left", 320)
+	text("Tus fotos y carteles", 240, 350, 22, C.ink, "left", 600, 700); var l: Array = sim.pa.X.cuad
+	lista(l, 6, func(q, i):
+		var x: int = 240 + (i % 3) * 342; var y: int = 372 + (i / 3) * 184; rect(x, y, 332, 176, C.card); var t = _mini(q); draw_texture_rect(t, Rect2(x + 12, y + 12, 176, 132 if q.t == "foto" else 88), false); text("%s, día %d" % ["Foto" if q.t == "foto" else "Cartel", q.get("d", 1)], x + 12, y + 160, 15, C.soft, "left", 176); btn("cu%d" % i, "Descolgar" if q.has("p") else "Colgar", x + 200, y + 16, 120, 56, func(): _cuelga(q), {"px": 17}); btn("ti%d" % i, "Tirar", x + 200, y + 84, 120, 48, func(): D.tira(q), {"bg": C.mute, "px": 17}))
+	if l.is_empty(): text("Todavía no sacaste ninguna", 748, 460, 20, C.soft, "center")
+var _minis := {}
+func _mini(q: Dictionary) -> Texture2D:
+	var k := hash(q.img)
+	if not _minis.has(k): _minis[k] = ImageTexture.create_from_image(app.deco._imagen(q))
+	return _minis[k]
+func _da(h: Dictionary) -> void: # se lo pone en la mano que tocó la pantalla
+	var p = app.ultimo
+	if p.hold != null: app.toast("Primero soltá lo que tenés en la mano"); return
+	if app.acc.sitio == null and sim.raid != null: return
+	p.hold = h; p.arma = ""; app.cerrar_tableta(); app.toast({"rod": "Mantené apretado sobre una pared o el piso", "cam": "Apretá para sacar la foto", "cua": "Apuntá a una pared y apretá"}[h.keys()[0]])
+func _cartel() -> void:
+	if app.ultimo.hold == null: sim.pay(2000, "varios"); _da({"cua": app.deco.cartel_nuevo()})
+func _cuelga(q: Dictionary) -> void:
+	if q.has("p"): app.deco.saca(q)
+	else: _da({"cua": q})
+func extras() -> void:
+	var pa = sim.pa; var vi = pa.vi; var X: Dictionary = pa.X; head("Desafíos", "Radiación, oleadas, fechas y partida nueva plus"); rect(240, 140, 504, 200, C.card); title("Modo aguante", 262, 172, 27); parrafo("Oleadas cada vez más duras contra tu persiana. No perdés mercadería: a los tres robos se termina.", 262, 204, 460, 18, C.soft); text("Récord: %d" % X.agu, 262, 306, 22, C.gold, "left", 200, 700); var no: String = vi.puede_aguante(); btn("agu", "Rendirse" if vi.agu else (no if no else "Empezar"), 520, 280, 206, 48, func(): (vi.rinde_aguante() if vi.agu else vi.aguanta()); app.cerrar_tableta(), {"on": no == "" or vi.agu != null, "px": 20, "bg": C.red})
+	rect(752, 140, 504, 200, C.card); title("Partida nueva plus", 774, 172, 27); parrafo("Empezás otra vez con tus armas, trofeos y antigüedades. Los enemigos pegan más y aguantan más.", 774, 204, 460, 18, C.soft); var q: bool = str(sure) == "plus"; btn("plus", "Terminá la historia" if X.fin == "" else ("¿Seguro? Se reinicia el súper" if q else "Empezar vuelta %d" % (X.plus + 2)), 774, 280, 330, 48, func(): _plus(q), {"on": X.fin != "", "px": 18, "bg": C.red if q else C.green})
+	rect(240, 350, 1016, 190, C.card); title("Radiación y mutaciones", 262, 380, 27); rect(262, 402, 480, 20, C.line, 10); rect(262, 402, maxf(20, 4.8 * X.rad), 20, "#8fd32e", 10); text("Sube en las tormentas, los viajes y lo que comés. Al llenarse, mutás.", 262, 446, 17, C.soft, "left", 480); btn("yo", "Tomar yodo (%d)" % X.yodo, 262, 474, 230, 48, func(): vi.yodo(), {"on": X.yodo > 0 and X.rad > 0, "px": 19})
+	var i := 0
+	for k in X.mut: var y := 366 + i * 34; i += 1; text(E.MUT[k][0], 772, y + 16, 18, C.green, "left", 180, 700); text(E.MUT[k][1], 956, y + 16, 14, C.soft, "left", 170); btn("mu" + k, "Curar " + pk(50000), 1134, y, 112, 30, func(): vi.desmuta(k), {"on": S.money >= 50000 and X.yodo >= 2, "px": 13, "r": 8})
+	if X.mut.is_empty(): parrafo("Todavía sos normal. Cada mutación da una ventaja y espanta un 6 % de la clientela. El doctor Vidal las revierte con dos pastillas de yodo.", 772, 396, 460, 18, C.soft)
+	rect(240, 550, 504, 130, C.card); var fe: Array = vi.falta_fecha(); title("Próxima fecha", 262, 580, 25); text(fe[0], 262, 616, 22, C.gold, "left", 460, 700); text("¡Es hoy!" if fe[1] == 0 else "Faltan %d días" % fe[1], 262, 648, 19, C.soft)
+	rect(752, 550, 504, 130, C.card); title("Marcas personales", 774, 580, 25); text("Tiro al blanco %d · Platillos %d · Boletos %d" % [X.rec.get("tiro", 0), X.rec.get("maq", 0), X.tick], 774, 616, 18, C.ink, "left", 460); text("Por la espalda o a la cabeza %d · Bestias %d · Choques de manos %d" % [S.st.get("perfectos", 0), S.st.get("bestias", 0), S.st.get("choques", 0)], 774, 648, 16, C.soft, "left", 460)
+func _plus(q: bool) -> void:
+	if q: sure = null; app.reiniciar(true)
+	else: sure = "plus"

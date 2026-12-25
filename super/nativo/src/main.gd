@@ -11,13 +11,14 @@ const Cajero := preload("res://src/cajero.gd")
 const Puntero := preload("res://src/puntero.gd")
 const Sonido := preload("res://src/sonido.gd")
 const Accion := preload("res://src/accion.gd")
+const Boca := preload("res://src/boca.gd")
 const PARTIDA := "user://partida.dat"; const OPCIONES := "user://opciones.dat"
 const COL := {"ui": "#ffe2a0", "floor": "#a8d84a", "thief": "#ff5a4a", "foe": "#ff5a3a", "dirt": "#8fd4f5"}
-var opt := {"move": "smooth", "turn": 30, "vig": 1, "post": "auto", "nav": 1, "zurdo": 0, "dir": "mano", "vel": 1.0, "foes": 1, "gore": 1, "fast": 0, "music": .4, "sfx": .8}
+var opt := {"move": "smooth", "turn": 30, "vig": 1, "post": "auto", "nav": 1, "zurdo": 0, "dir": "mano", "vel": 1.0, "foes": 1, "gore": 1, "fast": 0, "music": .4, "sfx": .8, "voz": .9, "fund": 1, "lento": 1, "ruta": 1}
 var sim: Sim; var mundo := Mundo.new(); var snd := Sonido.new(); var rig := XROrigin3D.new(); var cam := XRCamera3D.new(); var P := []; var tableta := Tableta.new(); var cajero := Cajero.new(); var tabP := Panel_.new(); var regP := Panel_.new(); var barP := Panel_.new(); var watP := Panel_.new(); var paneles := []; var etiquetas: SubViewport; var guantes: Lote
 var jugando := false; var editar := false; var fantasma = null; var fantasmaM := MeshInstance3D.new(); var ultimo; var cabeza := Vector3(4, 1.65, 2.2); var mira := Vector3.FORWARD; var ojos := 1.65; var calib := 9.0; var clave := ""; var sucio := 2; var precios := true; var itemT := 0.0; var ultCab := Vector3.INF; var ultMira := Vector3.ZERO; var reloj_p = null
 var cool := 0.0; var vigA := 0.0; var vineta: MeshInstance3D; var girado := false; var pasoD := 0.0; var avisos := []; var avisoT := 0.0; var aviso := Label3D.new(); var tipT := 3.0; var flot := []; var guardaT := 0.0; var t := 0.0; var pendiente := 0.0; var par := false; var best := {}; var _o := Vector3.ZERO; var _d := Vector3.ZERO
-var cartel := Label3D.new(); var telon: MeshInstance3D; var probando := false; var acc: Accion
+var cartel := Label3D.new(); var telon: MeshInstance3D; var probando := false; var acc: Accion; var deco; var boca := Boca.new(); var remate := 0
 
 # ---------- arranque ----------
 func _ready() -> void:
@@ -28,7 +29,7 @@ func _ready() -> void:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); get_viewport().use_xr = true; xr.connect("pose_recentered", func(): calib = 0.0); xr.connect("session_visible", _dormir); xr.connect("session_stopping", _dormir); xr.connect("session_focussed", func(): _despertar())
 	elif not probando: _di("No encontré el visor. Abrí Súper Barrio desde las Meta Quest."); return
 	for _i in 12: await get_tree().process_frame
-	Datos.cargar(); add_child(mundo); add_child(snd); await mundo.cargar(_paso); await _paso("Afinando la radio…"); snd.cargar(); _opciones(); _abrir_partida(); _armar()
+	Datos.cargar(); add_child(mundo); add_child(snd); await mundo.cargar(_paso); await _paso("Afinando la radio…"); snd.cargar(); add_child(boca); boca.cargar(); _opciones(); _abrir_partida(); _armar()
 	await _paso("Limpiando el óxido de las góndolas…"); rig.position = Vector3(4, 0, 2.2); clave = _clave(); mundo.construir(sim); mundo.acomodar(sim); cabeza = cam.global_position; await _calentar(); telon.queue_free(); empezar()
 func _di(x: String) -> void: cartel.text = "SÚPER BARRIO\n\n" + x
 func _paso(x: String) -> void: _di(x); await get_tree().process_frame; await get_tree().process_frame
@@ -51,7 +52,7 @@ func _armar() -> void:
 	for i in 2: var p := Puntero.new(); add_child(p); p.preparar(i, rig, mundo); p.baja.connect(baja); p.sube.connect(sube); p.suelta.connect(soltar); p.menu.connect(alternar_tableta); p.arma_.connect(func(): acc.cambia_arma()); P.append(p)
 	ultimo = P[1]; etiquetas = SubViewport.new(); etiquetas.size = Vector2i(2048, 1024); etiquetas.disable_3d = true; etiquetas.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(etiquetas); var e := Pantalla.new(); e.preparar(self, 2048, 1024, _etiquetas); etiquetas.add_child(e); mundo.tags.mi.material_override.set_shader_parameter("t", etiquetas.get_texture())
 	var c := CapsuleMesh.new(); c.radius = 1; c.height = 3; c.radial_segments = 9; c.rings = 3; guantes = Lote.new(self, c, mundo.mat("guante")); fantasmaM.material_override = mundo.mat("fantasma", {}, 10); fantasmaM.visible = false; add_child(fantasmaM); var q := QuadMesh.new(); q.size = Vector2(2, 2); vineta = mundo.pieza(q, mundo.mat("vineta", {}, 120), cam); vineta.position.z = -.42; vineta.visible = false
-	acc = Accion.new(self)
+	acc = Accion.new(self); deco.cargar(); mundo.etiquetar(self); snd.tema(sim.pa.X.tema)
 	for _i in 4: flot.append([Label3D.new(), 0.0])
 	for l in [aviso] + flot.map(func(f): return f[0]): l.font = mundo.fuente; l.font_size = 60; l.pixel_size = .0011; l.outline_size = 26; l.outline_modulate = Color("#2a1f14"); l.modulate = Color("#ffcf7a"); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; l.render_priority = 32; l.outline_render_priority = 31; l.visible = false; add_child(l)
 func empezar() -> void: colocar(); jugando = true; calib = 0; sucio = 2; precios = true; tipT = 1.5; guardar_opciones(); snd.arrancar(); snd.suena("open")
@@ -78,7 +79,7 @@ func guardar_opciones() -> void:
 	if f: f.store_var(opt)
 	mundo.gore = opt.gore == 1; mundo.gente.gore = mundo.gore
 	if sim: sim.gore = mundo.gore
-	snd.vol.music = opt.music; snd.vol.sfx = opt.sfx; rig.position.y = altura()
+	boca.vol = opt.voz; snd.vol.music = opt.music; snd.vol.sfx = opt.sfx; rig.position.y = altura()
 func _notification(n: int) -> void:
 	if n == NOTIFICATION_APPLICATION_PAUSED or n == NOTIFICATION_WM_CLOSE_REQUEST or n == NOTIFICATION_WM_GO_BACK_REQUEST: _dormir()
 func _dormir() -> void:
@@ -86,14 +87,18 @@ func _dormir() -> void:
 func _despertar() -> void: AudioServer.set_bus_mute(0, false)
 func _vaciar_manos() -> void:
 	for p in P:
+		if acc.mn.agarre[p.i] != null: acc.mn.agarre[p.i].f.erase("_ag"); acc.mn.agarre[p.i] = null
 		if p.hold and p.hold.has("obj"): p.hold.v.ofrece = true
 		elif p.hold and p.hold.has("n"): sim.dropBox(p.hold.p, p.hold.n)
-		elif p.hold: sim.floorBox(p.hold.box)
+		elif p.hold and p.hold.has("box"): sim.floorBox(p.hold.box)
+		elif p.hold: acc.mn.soltar(p)
 		p.hold = null; sucio = 2
-func reiniciar() -> void: sim = Sim.new(); _limpiar(); colocar(); cerrar_tableta(); tipT = 2; guardar()
+func reiniciar(plus := false) -> void:
+	var h: Dictionary = sim.pa.vi.hereda() if plus else {"dif": sim.pa.X.dif}
+	sim = Sim.new(); sim.pa.X.merge(h, true); sim.pa.vi.etiqueta(); sim.gore = mundo.gore; _limpiar(); deco.cargar(); colocar(); cerrar_tableta(); tipT = 2; guardar()
 func _limpiar() -> void:
 	clave = ""; fantasma = null; editar = false; sucio = 2; precios = true
-	for p in P: p.hold = null; p.scan = null
+	for p in P: p.hold = null; p.scan = null; p.arma = ""
 
 # ---------- cosas que piden las pantallas ----------
 func abrir() -> void:
@@ -137,7 +142,7 @@ func _vender() -> void:
 func _reloj(s) -> void:
 	var S := sim.S; var X: Dictionary = sim.pa.X; s.fondo("#20180d"); s.btn("w", "", 6, 6, 308, 150, alternar_tableta, {"bg": "#33240f"}); s.title(Pantalla.reloj(S.t), 160, 48, 58, "#ffbe55", "center"); s.title(Datos.pesoK(S.money), 160, 100, 40, "#ffbe55", "center", 290); s.rect(24, 128, 272, 10, "#1a1208", 5); s.rect(24, 128, maxf(10, 272 * S.xp / Datos.need(S.lvl)), 10, "#ffbe55", 5)
 	s.btn("gi", "<", 6, 166, 98, 78, func(): girar(giro()), {"bg": s.C.blue, "px": 44}); s.text("GIRAR" if reloj_p and reloj_p.es_mano else "X / A", 160, 206, 24, "#e0b36a", "center", 90, 700); s.btn("gd", ">", 216, 166, 98, 78, func(): girar(-giro()), {"bg": s.C.blue, "px": 44})
-	s.rect(8, 256, 304, 18, "#3a1410", 9); s.rect(8, 256, maxf(18, 3.04 * X.vida), 18, s.C.red if X.vida < 40 else s.C.green, 9); s.btn("ve", "Venda %d" % X.vendas, 6, 282, 128, 46, func(): sim.pa.venda(), {"bg": s.C.red, "px": 22, "on": X.vendas > 0 and X.vida < 100}); s.btn("ar", ["Lanzarrayos", "Machete", "Recortada"][["rayos", "machete", "recortada"].find(X.arma)], 140, 282, 174, 46, acc.cambia_arma, {"bg": s.C.side2, "px": 21, "on": X.armas.size() > 1})
+	s.rect(8, 248, 304, 5, "#1d2a10", 2); s.rect(8, 248, 3.04 * X.rad, 5, "#a6f02c", 2) if X.rad > 1 else null; s.rect(8, 256, 304, 18, "#3a1410", 9); s.rect(8, 256, maxf(18, 3.04 * X.vida), 18, s.C.red if X.vida < 40 else s.C.green, 9); s.btn("ve", "Venda %d" % X.vendas, 6, 282, 128, 46, func(): sim.pa.venda(), {"bg": s.C.red, "px": 22, "on": X.vendas > 0 and X.vida < 100}); s.btn("ar", ["Lanzarrayos", "Machete", "Recortada"][["rayos", "machete", "recortada"].find(X.arma)], 140, 282, 174, 46, acc.cambia_arma, {"bg": s.C.side2, "px": 21, "on": X.armas.size() > 1})
 func _etiquetas(s) -> void:
 	s.fondo("#dccb9a")
 	for p in Datos.PROD: var x: float = (int(p.i) % 10) * 204.8; var y: float = (int(p.i) / 10) * 102.4; s.draw_rect(Rect2(x, y, 204.8, 30), Color("#7a3420")); s.text(p.name, x + 102.4, y + 16, 23, "#ffffff", "center", 190, 700); s.title("$" + ("%.2f" % (sim.S.price[p.id] / 100.0)).replace(".", ","), x + 102.4, y + 68, 58, "#1a1a1a", "center", 188)
@@ -173,6 +178,7 @@ func apunta(p) -> Dictionary:
 		if h and h.t < (.28 if q == watP else 4.0): _fija(h.t, {"k": "ui", "P": q, "b": q.s.at(h.u)}) # el reloj solo se toca de cerca
 	if best.k == "ui": return best
 	if H != null and H.has("obj"): return best
+	if H != null and not con and not uni: acc.deco.apunta(p, H); return best
 	if acc.sitio: acc.apunta(p, H); _piso(p); return best
 	if fantasma: _piso(p); return best
 	if editar:
@@ -244,6 +250,12 @@ func baja(p) -> void:
 	if T.k == "ui" and p.poked > 0: p.press = false; return
 	if T.k == "ui" and T.b == null and T.P == tabP: p.drag = [rig.to_local(p.pos), tabP.position]; return
 	if H != null and H.has("obj") and T.k != "ui": acc.soltar_obj(p); return
+	if T.k != "ui" and not fantasma:
+		if acc.sitio and acc.sitio.k == "ruta" and acc.sitio.agarra(p.i, p.pos): p.arma = ""; p.vibra(.5, 40); return
+		if acc.mn.baja(p):
+			p.press = false
+			return
+		if H != null and H.has("cam"): deco.foto(p); return
 	if armado(p) and not (T.k in Accion.LIBRES) and not (H and T.k == "slot") and not fantasma: acc.disparar(p, T); return
 	if p.es_mano and opt.nav and (T.k in ["", "floor"] or (T.k == "slot" and not H)): p.nav = {"a": rig.to_local(p.ancla()), "T": T, "k": 0, "on": false}; return
 	if T.k == "": return
@@ -301,7 +313,9 @@ func actuar(p, T: Dictionary) -> void:
 			else: p.tp = true
 		_: acc.actuar(p, T)
 func sube(p) -> void:
-	p.press = false; p.drag = null
+	p.press = false; p.drag = null; deco.suelta(p.i)
+	if acc.sitio and acc.sitio.k == "ruta": acc.sitio.suelta(p.i)
+	if acc.mn.sube(p): p.nav = null; p.tp = false; sucio = 2; return
 	if p.nav:
 		var n: Dictionary = p.nav; p.nav = null; p.joy.visible = false
 		if not n.on and n.T.k:
@@ -325,6 +339,7 @@ func soltar(p) -> void:
 	var H = p.hold
 	if not H: return
 	if H.has("obj"): acc.soltar_obj(p); return
+	if acc.mn.soltar(p): sucio = 2; return
 	if H.has("n"):
 		sim.restock([H])
 		if H.n: sim.dropBox(H.p, H.n)
@@ -389,6 +404,7 @@ func libre(x: float, z: float) -> bool:
 		if not sim.walk(x + e[0], z + e[1]) or (_region(x + e[0], z + e[1]) != c and not paso): return false
 	return true
 func caminar(dx: float, dz: float) -> void:
+	if acc.sitio and acc.sitio.k == "ruta": return
 	var s := not libre(cabeza.x, cabeza.z); var m := false
 	if s or libre(cabeza.x + dx, cabeza.z): rig.position.x += dx; cabeza.x += dx; m = true
 	if s or libre(cabeza.x, cabeza.z + dz): rig.position.z += dz; cabeza.z += dz; m = true
@@ -438,7 +454,7 @@ func _palancas(dt: float) -> void:
 				if fantasma: fantasma.r = (fantasma.r + (3 if v.x > 0 else 1)) % 4; snd.suena("click")
 				else: girar(-signf(v.x) * giro())
 			elif absf(v.x) < .35: girado = false
-	vigA = lerpf(vigA, 1.0 if mv and opt.vig else 0.0, 1 - exp(-dt * 9)); vineta.visible = vigA > .02; vineta.material_override.set_shader_parameter("a", vigA)
+	vigA = lerpf(vigA, 1.0 if mv and opt.vig else (.55 if opt.vig and acc.sitio and acc.sitio.k == "ruta" else 0.0), 1 - exp(-dt * 9)); vineta.visible = vigA > .02; vineta.material_override.set_shader_parameter("a", vigA)
 
 # ---------- novedades de la simulación ----------
 func _novedades() -> void:
@@ -461,12 +477,15 @@ func _novedad(k: String, d: Variant) -> void:
 			if _oye(d.x, d.z, 7): snd.suena("beep")
 		"pay":
 			if opt.fast: d._pay.typed = d._pay.total; d._pay.back = d._pay.due
+		"dice":
+			if not acc.sitio: boca.grita(d.np if d.has("np") else acc.Manos.voz(d), d.say, Vector2(d.x - cabeza.x, d.z - cabeza.z).length(), .94 + (int(d.seed) % 13) * .01)
 		"sold":
+			if d.r.get("_me") and d.c.mood >= 0 and randf() < .3: acc.mn.ofrece_choque(d.c)
 			if _oye(d.r.x, d.r.z, 8): snd.suena("cash"); dinero(Vector3(d.r.x, 1.6, d.r.z), "+ " + Datos.peso(d.t))
 		"raid":
 			snd.suena("siren"); cerrar_tableta()
 			if fantasma: fin_fantasma()
-			editar = false; toast("¡VIENE %s!\n%s" % Accion.E.JEFES[d.j] if d.boss else "¡ASALTO! %d saqueadores en camino\nApuntá y disparales con gatillo o pellizco" % d.n); guardar()
+			editar = false; toast("¡VIENE %s!\n%s" % Accion.E.JEFES[d.j] if d.boss else "¡ASALTO! %d saqueadores en camino\n%s" % [d.n, "Tu arma está en la cintura: acercá la mano y apretá" if opt.fund else "Apuntá y disparales con gatillo o pellizco"]); boca.grita("raider", "¡Rompan la vidriera!", 5); guardar()
 		"raidend":
 			snd.suena("win" if d.won else "close")
 			if d.won: fiesta()
@@ -507,15 +526,15 @@ func _process(dt_: float) -> void:
 			ojos = clampf(cabeza.y - rig.position.y, .6, 2.1); rig.position.y = altura()
 			if rig.position.y > .05: toast("Modo sentado: ajusté la altura")
 	_palancas(dt); cabeza = cam.global_position; cool -= dt; guardaT += dt
-	if guardaT > 45 and not fantasma and not acc.peligro(): guardar()
-	if not opt.foes: sim.foes = []; sim.raid = null; sim.S.raidAt = 0; sim.pa.golpes = null; sim.pa.fuegos = []
+	if guardaT > 45 and not fantasma and not acc.peligro() and not sim.pa.vi.agu: guardar()
+	if not opt.foes: sim.foes = []; sim.raid = null; sim.S.raidAt = 0; sim.pa.golpes = null; sim.pa.fuegos = []; sim.pa.vi.bes = null; sim.pa.vi.agu = null
 	if not opt.foes and sim.pa.flag("final") and sim.pa.X.fin == "" and sim.S.phase == "open" and sim.pa.charla == null: sim.pa.gano() # sin peleas, la historia igual termina
 	_caja_cercana(); _barra_lugar(dt); _reloj_lugar()
 	for q in paneles: q.cuadrar(dt, 1.0 if q == watP else .5); q.quiere = null
 	pendiente += dt; par = not par
 	if par and not acc.peligro(): sim.tick(pendiente); pendiente = 0 # la simulación va a media velocidad de cuadro; las personas se suavizan al dibujar
 	if acc.sitio: pendiente = minf(pendiente, .1)
-	acc.cuadro(dt); _novedades(); snd.ambiente(.45 if acc.peligro() else mundo.tormenta, sim.raid != null or acc.caza, cabeza.z > 0 or acc.peligro(), t, dt)
+	acc.cuadro(dt); _novedades(); snd.ambiente((.45 if acc.sitio.k != "ruta" else .8) if acc.peligro() else mundo.tormenta, sim.raid != null or acc.caza, cabeza.z > 0 or acc.peligro(), t, dt)
 	for p in P: _puntero(p, dt)
 	for q in paneles: q.s.hover(q.quiere)
 	if acc.sitio: mundo.cuadrar_sitio(sim, dt, cabeza, mira, _en_manos); mundo.cierra_cosas(); _guantes(); _carteles(dt); return
@@ -580,25 +599,27 @@ func _puntero(p, dt: float) -> void:
 			var s: Dictionary = p.scan
 			if not _vale(s): p.scan = null
 			elif p.pos.distance_to(lector(s.r)) < .2: p.soltar_scan(); p.press = false; sim.scan(s.r, s.i, true); p.vibra(.6, 30)
-	_cursor(p, T); var v: bool = armado(p) and not p.hold and p.vivo; p.gun.visible = v; p.gun_tip = null; p.gun.mesh = mundo.mallas["arma." + sim.pa.X.arma]
+	_cursor(p, T); var ar: String = acc.arma_de(p); var v: bool = ar != "" and (acc.hay_pelea() or acc.feria.juego == "tiro") and (armado(p) or T.k == "pato") and not p.hold and p.vivo; p.gun.visible = v; p.gun_tip = null; p.gun.mesh = mundo.mallas["arma." + ("dorada" if ar == "rayos" and sim.pa.X.prem.has("dorada") else ar)] if ar else p.gun.mesh
 	if v: p.kick = lerpf(p.kick, 0, 1 - exp(-dt * 14)); p.gun.position = p.pos + p.d * (-.02 - p.kick * .03); p.gun.rotation = Vector3(asin(clampf(p.d.y, -1, 1)) + p.kick * .3, atan2(-p.d.x, -p.d.z), 0); p.gun.scale = Vector3.ONE * 1.25; p.gun_tip = p.gun.position + p.d * .3 + Vector3(0, .035, 0)
 func _cursor(p, T: Dictionary) -> void:
 	var hay: bool = T.t < 1e8; var c := Color(COL.get(T.k, Accion.COL.get(T.k, "#ffe08a"))); var toque: bool = T.has("poke"); p.linea.visible = not toque and not (p.nav and p.nav.on) and not p.drag and not (p.es_mano and not hay and not p.hold)
 	if p.linea.visible: var L := clampf(T.t if hay else 1.2, .05, 6); var y := Vector3.UP if absf(p.d.y) < .99 else Vector3.RIGHT; var x: Vector3 = y.cross(p.d).normalized(); p.linea.global_transform = Transform3D(Basis(x, p.d * L, x.cross(p.d)), p.o + p.d * L / 2); Puntero.pinta(p.linea, Color(c, .5))
 	p.punto.visible = hay and T.t > 0
 	if p.punto.visible: p.punto.position = T.p; p.punto.scale = Vector3.ONE * (.0035 + T.t * .0028); Puntero.pinta(p.punto, c)
-	p.marca.visible = T.has("box") and not (T.k in ["foe", "npc", "mascota", "thief"])
+	p.marca.visible = T.has("box") and not (T.k in ["foe", "npc", "mascota", "thief", "bestia", "emp", "pato", "pared"])
 	if p.marca.visible: var b: AABB = T.box.grow(.006); p.marca.position = b.get_center(); p.marca.scale = b.size; var mal: bool = T.k == "slot" and p.hold and sim.fits(T.f, T.i, p.hold.box.p if p.hold.has("box") else p.hold.p) != ""; Puntero.pinta(p.marca, Color(Color("#ff6a5a") if mal else c, .2))
 	var caja: bool = p.hold != null and p.hold.has("box") and T.k == "floor" and cerca_de(T); p.aro.visible = T.k == "floor" and not fantasma and not (p.nav and p.nav.on) and not armado(p) and (puede_saltar(p) or caja)
 	if p.aro.visible: p.aro.position = Vector3(T.x, .02, T.z); var ok: bool = sim.walk(T.x, T.z) if caja and not acc.sitio else libre_en(T); Puntero.pinta(p.aro, Color(("#ffe08a" if caja else "#4fe08a") if ok else "#ff6a5a", .85))
 	var x := "" if T.k in ["", "ui"] else describe(p, T); p.lab.visible = x != ""
 	if x: var D: float = T.p.distance_to(cabeza); p.lab.text = x; p.lab.position = T.p + Vector3(0, .05 + D * .03, 0) - mira * .12; p.lab.pixel_size = (.22 + D * .16) / 900.0
 func _en_manos(D: Dictionary) -> void:
+	acc.mn.vuelan(D)
 	for p in P:
 		if not p.on: continue
 		var y := atan2(p.d.x, p.d.z); var H = p.hold
 		if H and H.has("box"): mundo.caja(D, H.box, Mundo.pos(p.pos.x + sin(y) * .17, p.pos.y - .2, p.pos.z + cos(y) * .17, y + PI, .46, .28, .35), true)
 		elif H and H.has("obj"): acc.en_mano(p)
+		elif H and not H.has("p"): acc.mn.en_mano(p)
 		elif H:
 			var q: Dictionary = Datos.BY[H.p]
 			for i in H.n: var v: Vector3 = Vector3((i % 3 - 1) * .07 * minf(1, H.n - 1), -q.h / 2 + (i / 3) * .06, -.03 * (i / 3)).rotated(Vector3.UP, y) + p.pos; D[q.shape].push(Mundo.pos(v.x, v.y, v.z, y + PI, q.w * .8, q.h * .8, q.d * .8), 1, 1, 1, q.i)
