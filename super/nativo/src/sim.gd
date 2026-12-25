@@ -2,13 +2,14 @@ extends RefCounted
 ## Reglas del juego, sin gráficos. Port de super/src/sim.js. Las claves que empiezan con "_" son de la sesión y no se guardan.
 ## Los diccionarios se comparan siempre con is_same(): "==" en Godot compara todo el contenido.
 const Datos := preload("res://src/datos.gd")
+const Paramo := preload("res://src/paramo.gd")
 const OPEN := 480; const CLOSE := 1260; const DAY := 600.0
 const C := .5; const X0 := -8.0; const Z0 := -22.0; const NX := 64; const NZ := 56; const N := NX * NZ
 const DOOR := [3.0, 5.0]; const GATE := [-3.5, -2.0]; const DEPX := -5.0; const MAXC := 34; const LEJOS := 65535
 const DIRS := [[1, 0, 5], [-1, 0, 5], [0, 1, 5], [0, -1, 5], [1, 1, 7], [1, -1, 7], [-1, 1, 7], [-1, -1, 7]]
 const VA := {"seco": "góndola", "frio": "heladera", "congelado": "freezer", "fresco": "exhibidor de frescos"}
 var S: Dictionary; var ev := []; var cust := []; var foes := []; var raid = null; var spawnT := 2.0
-var R := PackedByteArray(); var B := PackedByteArray(); var NB := PackedInt32Array(); var F := {}; var nuevos := 0; var obra := 0; var amb := 0; var RE := PackedByteArray(); var _rng := RandomNumberGenerator.new()
+var R := PackedByteArray(); var B := PackedByteArray(); var NB := PackedInt32Array(); var F := {}; var nuevos := 0; var obra := 0; var amb := 0; var RE := PackedByteArray(); var _rng := RandomNumberGenerator.new(); var pa: Paramo; var gore := true
 
 func _init(save = null, seed_ := -1) -> void:
 	if seed_ >= 0: _rng.seed = seed_
@@ -17,8 +18,10 @@ func _init(save = null, seed_ := -1) -> void:
 		S = save
 		for b in S.boxes:
 			if b.at != "f" and b.at != "r": floorBox(b)
+		pa = Paramo.new(self); pa.agendar()
 	else:
 		S = {"v": 1, "id": 100, "day": 1, "t": float(OPEN), "phase": "pre", "money": 35000, "xp": 0.0, "lvl": 1, "rep": 50.0, "lic": ["basico"], "exp": 0, "dep": 0, "furn": [], "boxes": [], "price": {}, "mk": {}, "staff": [], "upg": {}, "loans": [], "goals": [], "st": {}, "today": {}, "hist": [], "dirt": [], "wall": 0, "floor": 0, "event": null, "tut": 0, "tutd": 0, "orders": [], "truck": [], "won": false, "raidAt": 0, "raidBoss": false}
+		pa = Paramo.new(self)
 		for p in Datos.PROD: S.mk[p.id] = 1.0; S.price[p.id] = market(p)
 		add("caja", 6.5, -2, 3); add("gondola", 1, -7.75, 0); add("gondola", 3, -7.75, 0); add("gondola", .25, -4, 1)
 		for p in ["fideos", "arroz", "yerba", "aceite"]: dropBox(p, Datos.BY[p].box)
@@ -59,7 +62,7 @@ func furn(id: Variant) -> Variant:
 
 # ---------- precios ----------
 func market(p: Dictionary) -> int: return roundi(p.cost * 1.72 * (.5 + .5 * S.mk[p.id]) / 5.0) * 5
-func cost(p: Dictionary) -> int: return roundi(p.cost * S.mk[p.id] * (S.event.get("cost", 1) if S.event else 1) * (1 - .02 * upg("mayorista")))
+func cost(p: Dictionary) -> int: return roundi(p.cost * S.mk[p.id] * (S.event.get("cost", 1) if S.event else 1) * (1 - .02 * upg("mayorista")) * pa.k_cost())
 func want(p: Dictionary) -> float: return 1 / (1 + exp((S.price[p.id] / float(market(p)) - 1.26) * 15))
 func setPrice(id: String, v: float) -> void: S.price[id] = clampi(roundi(v / 5.0) * 5, 5, 999995); emit("tags")
 
@@ -388,14 +391,14 @@ func open() -> bool:
 func newDay(first := false) -> void:
 	S.t = float(OPEN); S.phase = "pre"; S.today = {}; cust = []; foes = []; raid = null
 	for r in regs(): r.erase("_q"); r.erase("_c"); r.erase("_items"); r.erase("_pay"); r._phase = "idle"
-	var boss: bool = S.day % 10 == 0 and S.lvl >= 8; S.raidAt = OPEN + 120 + _rng.randi() % 480 if not first and S.lvl >= 5 and (boss or rnd() < .34) else 0; S.raidBoss = boss
+	var boss: bool = S.day % 10 == 0 and S.lvl >= 8; S.raidAt = OPEN + 120 + _rng.randi() % 480 if not first and S.lvl >= 5 and (boss or rnd() < .34 * pa.k_asalto()) else 0; S.raidBoss = boss
 	if not first:
 		for p in Datos.PROD: S.mk[p.id] = clampf(S.mk[p.id] + (rnd() - .5) * .16 + (1 - S.mk[p.id]) * .12, .78, 1.28)
 	var es := Datos.EVENTS.filter(func(e): return e.lvl <= S.lvl); S.event = es[_rng.randi() % es.size()] if es.size() and rnd() < .42 else null
 	S.orders = []
 	if S.furn.any(func(f): return Datos.FURN[f.k].has("online")):
 		for i in 1 + floori(rnd() * (1 + S.lvl / 14.0)): newOrder()
-	emit("day")
+	pa.dia(first); emit("day")
 func newOrder() -> void:
 	var ps := products(); var o := {"id": nid(), "name": Datos.NAMES[_rng.randi() % Datos.NAMES.size()], "items": [], "pay": 500}
 	for i in 2 + floori(rnd() * minf(5, 1 + S.lvl / 9.0)):
@@ -416,9 +419,9 @@ func bills() -> Dictionary:
 	var su := 0; var cu := 0
 	for s in S.staff: su += wage(s)
 	for l in S.loans: cu += l.q
-	return {"alquiler": q.x * q.y * 22 + (Datos.DEPO[S.dep - 1].d * 90 if S.dep else 0), "luz": roundi(400 + pw * (1 - .12 * upg("energia")) * (1 - sv)), "sueldos": su, "cuotas": cu}
+	return {"alquiler": q.x * q.y * 22 + (Datos.DEPO[S.dep - 1].d * 90 if S.dep else 0), "luz": roundi(400 + pw * (1 - .12 * upg("energia")) * (1 - sv) * pa.k_luz()), "sueldos": su, "cuotas": cu}
 func endDay() -> Variant:
-	if S.phase != "closed": return null
+	if S.phase != "closed" or raid != null or pa.golpes != null: return null
 	var b := bills(); var t: Dictionary = S.today; var ex := 0
 	for k in b: pay(b[k], k); ex += b[k]
 	for l in S.loans: l.left -= 1
@@ -440,7 +443,7 @@ func rate() -> float:
 	for f in S.furn:
 		for s in f.get("slots", []):
 			if s.n: v[s.p] = 1
-	return (24 + S.lvl * 2.1 + v.size() * .6) * (.45 + S.rep / 95.0) * (1 + .06 * upg("publicidad")) * (S.event.get("all", 1) if S.event else 1) * (1 + ambience() / 400.0) * curve / DAY
+	return (24 + S.lvl * 2.1 + v.size() * .6) * (.45 + S.rep / 95.0) * (1 + .06 * upg("publicidad")) * (S.event.get("all", 1) if S.event else 1) * (1 + ambience() / 400.0) * curve * pa.k_gente() / DAY
 func spawn() -> Dictionary:
 	var ps := products(); var w := []; var tw := 0.0; var list := []
 	for p in ps: var v: float = (S.event.m.get(p.lic, 1) if S.event else 1) * (1.3 if p.keep == "fresco" else 1.0) / (1 + p.cost / 900.0); w.append(v); tw += v
@@ -471,10 +474,11 @@ func stepCust(c: Dictionary, dt: float) -> void:
 	if c.sayT > 0:
 		c.sayT -= dt
 		if c.sayT <= 0: c.say = ""; c.sayT = 0.0
-	c.fear = raid != null and c.st != "out" and c.st != "flee" and c.z < 0 and foes.any(func(f): return f.z < 1.5)
+	c.fear = raid != null and c.st != "out" and c.st != "flee" and c.z < 0 and foes.any(func(f): return f.z < 1.5 and f.st != "down")
 	if c.fear: c.mov = false; return
 	match c.st:
 		"in":
+			if pa.pico > 0 and c.z > .4: c.st = "out"; return
 			if go(c, 4 + (c.seed % 10 - 4.5) * .08, -.7, c.sp, dt, .45): c.st = "next"; emit("chime")
 		"next":
 			if c.list.is_empty():
@@ -513,6 +517,10 @@ func stepCust(c: Dictionary, dt: float) -> void:
 			c.w += dt
 			if c.w > 120 and not c.warn: c.warn = true; say(c, "¿Me cobrás?"); happy(-.2)
 		"out", "flee":
+			if pa.cerrado and c.z < 0: c.mov = false; return
+			if c.st == "out" and not c.get("_com", false) and c.z < -1:
+				c._com = true
+				if rnd() < .3: pa.come()
 			if c.st == "flee" and not c.alarm and c.z > -1.2: c.alarm = true; emit("thief", c)
 			if go(c, -7.4 if c.seed % 2 else 22.0, 2 + c.seed % 3 * .4, (1.5 if c.alarm else 1.7) if c.st == "flee" else c.sp, dt, .5): c.gone = true
 			if c.gone and c.st == "flee":
@@ -551,6 +559,7 @@ func restock(cart: Array) -> void:
 				var s: Dictionary = f.slots[k]
 				while e.n > 0 and s.p == e.p and s.n < cap(f, k, Datos.BY[e.p]): s.n += 1; e.n -= 1
 	emit("items")
+func uno_() -> String: return ["torso", "torso", "torso", "brazoL", "piernaL", "piernaR", "cabeza", "brazoR"][_rng.randi() % 8]
 func catchThief(c: Dictionary) -> bool:
 	if c.st != "flee": return false
 	restock(c.cart); c.cart = []; c.st = "out"; say(c, "¡Perdón!"); stat("caught"); gain(25); happy(.6); emit("caught"); return true
@@ -560,26 +569,79 @@ func cleanDirt(d: Dictionary, a: float) -> bool:
 	sacar(S.dirt, d); stat("clean"); gain(4); emit("clean"); return true
 
 # ---------- asaltos y bichos ----------
-func startRaid() -> void:
-	var n := mini(12, 2 + S.lvl / 5); S.raidAt = 0; raid = {"wait": 9.0, "left": n, "n": n, "boss": S.raidBoss, "lost": 0}; S.raidBoss = false; emit("raid", raid)
+func startRaid(cuantos_ := 0) -> void:
+	var n := cuantos_ if cuantos_ else mini(12, 2 + S.lvl / 5); S.raidAt = 0; raid = {"wait": 9.0 if not cuantos_ else .5, "left": n, "n": n, "boss": S.raidBoss and not cuantos_, "lost": 0, "j": ""}
+	if raid.boss: raid.j = "patrona" if pa.flag("final") and pa.X.fin == "" else ["caldera", "mecha", "martillo", "enjambre"][int(pa.X.jefe) % 4]
+	S.raidBoss = false; pa.charla = null; emit("raid", raid)
 func addFoe(kind: String) -> Dictionary:
-	var bug := kind == "bug"; var q := dim(); var p := near(1 + rnd() * (q.x - 2), -2 - rnd() * (q.y - 3)) if bug else Vector2(-7.0 if rnd() < .5 else 21.0, 1.6 + rnd() * 1.4); var hp: float = 1 if bug else (14 + S.lvl / 2 if kind == "boss" else 2 + S.lvl / 14)
-	var f := {"id": nid(), "seed": _rng.randi() % 1000000, "kind": kind, "x": p.x, "z": p.y, "ang": 0.0, "hp": hp, "max": hp, "st": "come", "loot": [], "t": 0.0, "f": null, "k": 0, "hurt": 0.0, "gone": false, "work": false, "mov": false, "to": null}; foes.append(f); return f
-func hit(f: Dictionary, dmg := 1.0) -> bool:
+	var bug := kind == "bug"; var q := dim(); var p := near(1 + rnd() * (q.x - 2), -2 - rnd() * (q.y - 3)) if bug else Vector2(-7.0 if rnd() < .5 else 21.0, 1.6 + rnd() * 1.4); var hp: float = 1 if bug else ((14 + S.lvl / 2) * (1.8 if raid and raid.j == "patrona" else 1.0) if kind == "boss" else 3 + S.lvl / 12)
+	var f := {"id": nid(), "seed": _rng.randi() % 1000000, "kind": kind, "x": p.x, "z": p.y, "ang": 0.0, "hp": hp, "max": hp, "st": "come", "loot": [], "t": 0.0, "f": null, "k": 0, "hurt": 0.0, "gone": false, "work": false, "mov": false, "to": null, "cut": 0, "pz": {}, "caida": 0.0, "hunde": 0.0, "golpe": 0.0}; foes.append(f)
+	if kind == "boss": f.j = raid.j if raid else "caldera"; f._e = 4.0; f.aim = f.j == "patrona"
+	return f
+const PARTE := {"cabeza": [2.4, .8, 0], "torso": [1.0, 9.0, -1], "brazoL": [.8, .42, 1], "brazoR": [.8, .42, 2], "piernaL": [.85, .5, 3], "piernaR": [.85, .5, 4], "anteL": [.7, .34, 5], "anteR": [.7, .34, 6], "canillaL": [.7, .4, 7], "canillaR": [.7, .4, 8]} # daño que pasa al cuerpo, aguante de la parte, bit en "cut"
+func hit(f: Dictionary, dmg := 1.0, parte := "torso", de := Vector3.ZERO, filo := false) -> bool: # filo: escopeta, machete y explosiones arrancan partes
 	if f.st == "down" or f.gone: return false
-	f.hp -= dmg; f.hurt = .35; emit("hit", f)
+	var bug: bool = f.kind == "bug"; var boss: bool = f.kind == "boss"; var j: String = f.get("j", ""); var P: Array = PARTE[parte]; var cut: int = f.get("cut", 0); f._de = de
+	if j == "patrona" and not cut & 34 and parte in ["torso", "cabeza"] and rnd() < .88: f.hurt = .1; emit("escudo", f); return true
+	if j == "caldera": dmg *= .4 if parte == "torso" else (1.7 if "ierna" in parte or "canilla" in parte else 1.0)
+	f.hp -= dmg * P[0]; f.hurt = .35; f._ult = parte
+	if P[2] >= 0 and not bug and not cut & (1 << P[2]):
+		if not f.has("pz"): f.pz = {}
+		f.pz[parte] = f.pz.get(parte, 0.0) + dmg * (1.9 if filo else .75)
+		if f.pz[parte] >= f.max * P[1] * (.55 if boss else 1.0) or (f.hp <= 0 and filo and rnd() < .8): _corta(f, P[2])
+	if f.hp <= 0 and filo and not bug and rnd() < .4: _corta(f, _rng.randi() % 9 if rnd() < .7 else 0)
+	emit("hit", f)
 	if f.hp > 0: return true
-	f.st = "down"; f.t = 1.6; restock(f.loot); f.loot = []; var bug: bool = f.kind == "bug"; var boss: bool = f.kind == "boss"
-	stat("bugs" if bug else "caught"); gain(3 if bug else (120 + S.lvl * 4 if boss else 14))
-	if not bug: earn(12000 + S.lvl * 900 if boss else 400 + S.lvl * 40, false)
+	f.st = "down"; f.t = 3.0 if bug else 11.0; f.work = false; f.aim = false; restock(f.get("loot", [])); f.loot = []; stat("bugs" if bug else "caught"); gain(3 if bug else (120 + S.lvl * 4 if boss else 14))
+	if not bug: earn(12000 + S.lvl * 900 if boss else 400 + S.lvl * 40, false); pa.X.chat += 25 + S.lvl if boss else 1 + int(rnd() * 3)
+	if not bug and gore and not f.has("exp") and f.z < 0 and S.dirt.size() < 14: S.dirt.append({"id": nid(), "x": f.x + rnd() * .5 - .25, "z": f.z + rnd() * .5 - .25, "s": 1.0, "k": "sangre"})
+	if boss:
+		stat("jefes"); pa.X.jefe += 1
+		if not pa.X.trof.has(j): pa.X.trof.append(j)
+		if j == "patrona": raid.fin = true
 	emit("down", f); return true
+func _corta(f: Dictionary, i: int) -> void:
+	f.cut = f.get("cut", 0) | (1 << i); stat("cortes"); emit("corte", f)
+	if i == 0: f.hp = 0.0
+	if i in [3, 4, 7, 8]: f.cojo = true
+	if (i == 2 or i == 6) and f.kind == "raider" and f.st in ["come", "loot"] and not f.has("exp"): f.st = "run"; f.work = false # perdió el brazo del arma
+func _jefe(f: Dictionary, dt: float) -> bool: # lo propio de cada jefe; true si se queda quieto
+	f._e -= dt; f.golpe = maxf(0, f.golpe - dt * 3)
+	if f._e > 0: return f.j == "mecha" and f._e > 3.4 and f.z > .5
+	match f.j:
+		"mecha":
+			f._e = 5.0; f.golpe = 1.0
+			if f.st != "run" and pa.fuegos.size() < 6 and not f.cut & 68: var q := dim(); var p := near(1 + rnd() * (q.x - 2), -1.5 - rnd() * minf(6, q.y - 3)); emit("molotov", {"a": Vector3(f.x, 1.7, f.z), "b": Vector3(p.x, .1, p.y)})
+		"enjambre":
+			f._e = 2.6; f.golpe = 1.0
+			if f.st != "run" and foes.filter(func(g): return g.kind == "bug" and g.st != "down").size() < 8: var g := addFoe("bug"); g.x = f.x + rnd() - .5; g.z = f.z - .3; g.hp = 1; emit("cria", g)
+		"patrona":
+			f._e = 2.4
+			if pa.yo != null and Vector2(pa.yo.x - f.x, pa.yo.y - f.z).length() < 9 and not f.cut & 68: emit("balazo", {"a": Vector3(f.x, 1.5, f.z), "f": f, "d": 7})
+		_: f._e = 2.0
+	return false
+func cae(f: Dictionary, dt: float) -> bool: # el cuerpo queda un rato y se hunde
+	if f.st != "down": return false
+	f.caida = f.get("caida", 0.0) + dt; f.gone = f.t <= 0
+	if f.t < 1.4: f.hunde = f.get("hunde", 0.0) + dt * .28
+	return true
+func _pega(f: Dictionary, dt: float) -> bool: # si el jugador está a mano, le pega
+	if pa.yo == null or f.st == "run" or f.kind == "bug": return false
+	f.golpe = maxf(0, f.get("golpe", 0.0) - dt * 2.5); f._cp = f.get("_cp", 0.0) - dt
+	if Vector2(pa.yo.x - f.x, pa.yo.y - f.z).length() > (1.5 if f.kind == "boss" else 1.15): return false
+	f.mov = false; f.ang = atan2(pa.yo.x - f.x, pa.yo.y - f.z)
+	if f._cp <= 0: f._cp = 1.5; f.golpe = 1.0; pa.golpea(16.0 if f.kind == "boss" else 8.0)
+	return true
 func stepFoe(f: Dictionary, dt: float) -> void:
 	f.t -= dt; f.hurt = maxf(0, f.hurt - dt); var q := dim()
-	if f.st == "down": f.gone = f.t <= 0; return
+	if cae(f, dt): return
 	if f.kind == "bug":
 		if f.to == null or go(f, f.to.x, f.to.y, 1.5, dt, .1): f.to = near(1 + rnd() * (q.x - 2), -1 - rnd() * (q.y - 2))
 		happy(-dt * .003); return
-	var boss: bool = f.kind == "boss"; var v := (.75 if boss else 1.5) * (.3 if f.hurt > 0 else 1.0)
+	var boss: bool = f.kind == "boss"; var v: float = ({"caldera": .6, "martillo": 1.05, "mecha": .8, "enjambre": .75, "patrona": .7}.get(f.get("j", ""), .75) if boss else 1.5) * (.3 if f.hurt > 0 else 1.0) * (.38 if f.get("cojo", false) else 1.0)
+	if boss and _jefe(f, dt): f.mov = false; return
+	if _pega(f, dt): return
+	if pa.trampas(f, dt): return
 	if f.st == "come":
 		if go(f, 4 + (f.seed % 10 - 4.5) * .08, -.8, v, dt, .45): f.st = "loot"; f.t = 2.5
 	elif f.st == "loot":
@@ -627,9 +689,10 @@ func stepFoes(dt: float) -> void:
 		for f in foes:
 			if f.kind != "bug" and f.st != "down" and Vector2(f.x - g.x, f.z - g.z).length() < d.turret: o = f; break
 		g._aim = atan2(o.x - g.x, o.z - g.z) if o else null; g._cd = g.get("_cd", 0.0) - dt
-		if o and g._cd <= 0: g._cd = 1.5; emit("shot", {"a": Vector3(g.x, 1.15, g.z), "b": Vector3(o.x, 1.1, o.z)}); hit(o)
-	if not raid.left and not foes.any(func(f): return f.kind != "bug"):
-		var lost: int = raid.lost; raid = null
+		if o and g._cd <= 0: g._cd = 1.5; emit("shot", {"a": Vector3(g.x, 1.15, g.z), "b": Vector3(o.x, 1.1, o.z)}); hit(o, 1.0, uno_(), Vector3(o.x - g.x, 0, o.z - g.z).normalized())
+	if not raid.left and not foes.any(func(f): return f.kind != "bug" and f.st != "down"):
+		var lost: int = raid.lost; var fin: bool = raid.has("fin"); raid = null; pa.fuegos = []
+		if fin: pa.gano()
 		if not lost: stat("raids"); happy(3); gain(30 + S.lvl * 4)
 		else: happy(-1.5)
 		emit("raidend", {"won": not lost, "lost": lost}); checkGoals()
@@ -747,6 +810,9 @@ func stepStaff(s: Dictionary, dt: float) -> void:
 				var d: Dictionary = S.dirt[0]
 				if go(s, d.x, d.z + .01, v, dt): s.work = true; cleanDirt(d, dt * (.25 + s.lvl * .12))
 				return
+			for q in pa.fuegos:
+				if go(s, q.x, q.z + .01, v * 1.6, dt, .7): s.work = true; pa.apaga(q, dt * .3); return
+				return
 			for g in foes:
 				if g.kind == "bug" and g.st != "down":
 					if go(s, g.x, g.z, v * 1.5, dt, .5): hit(g)
@@ -761,7 +827,7 @@ func stepStaff(s: Dictionary, dt: float) -> void:
 			if e:
 				if bd > 4.5: go(s, 4, -1.4, v * 1.5, dt, .2)
 				s.ang = atan2(e.x - s.x, e.z - s.z)
-				if bd < 6 and s._cd <= 0: s._cd = 1.9 - s.lvl * .2; emit("shot", {"a": Vector3(s.x, 1.3, s.z), "b": Vector3(e.x, 1.1, e.z)}); hit(e)
+				if bd < 6 and s._cd <= 0: s._cd = 1.9 - s.lvl * .2; emit("shot", {"a": Vector3(s.x, 1.3, s.z), "b": Vector3(e.x, 1.1, e.z)}); hit(e, 1.0, uno_(), Vector3(e.x - s.x, 0, e.z - s.z).normalized())
 				return
 			for c in cust:
 				if c.st == "flee":
@@ -853,8 +919,8 @@ func tick(dt: float) -> void:
 			spawnT = minf(30, -log(1 - rnd() * .9999) / rate())
 			if cust.size() < MAXC and raid == null: spawn()
 	for c in cust: stepCust(c, dt)
-	cust = cust.filter(func(c): return not c.gone); stepFoes(dt)
-	if S.phase == "closing" and cust.is_empty() and raid == null: S.phase = "closed"; emit("closed")
+	cust = cust.filter(func(c): return not c.gone); pa.tick(dt); stepFoes(dt)
+	if S.phase == "closing" and cust.is_empty() and raid == null: S.phase = "closed"; pa.cerrado = false; emit("closed")
 	for s in S.staff.duplicate(): stepStaff(s, dt)
 	for r in regs():
 		if auto(r): autoCash(r, dt, 1.9 * (1 - .07 * upg("lector")))

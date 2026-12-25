@@ -25,6 +25,14 @@ func text(t: Variant, x: float, y: float, px: int, c: Variant = null, al := "lef
 	if W > ancho: px = maxi(6, floori(px * ancho / W)); W = f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	draw_string(f, Vector2(x - (0.0 if al == "left" else (W if al == "right" else W / 2)), y + (f.get_ascent(px) - f.get_descent(px)) / 2), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col(c if c != null else C.ink))
 func title(t: Variant, x: float, y: float, px: int, c: Variant = null, al := "left", ancho := 9999.0) -> void: text(t, x, y, px, c, al, ancho, 0)
+func parrafo(t: String, x: float, y: float, W: float, px: int, c: Variant = null) -> float: # texto largo a la izquierda; devuelve dónde terminó
+	for li in t.split("\n"):
+		var l := ""
+		for p in li.split(" "):
+			if l and F[500].get_string_size(l + p, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > W: text(l, x, y, px, c); y += px * 1.36; l = ""
+			l += p + " "
+		text(l, x, y, px, c); y += px * (1.36 if li else .6)
+	return y
 func btn(id: String, t: String, x: float, y: float, W: float, H: float, fn: Callable, o := {}) -> void:
 	var on: bool = o.get("on", true); rect(x, y, W, H, o.get("bg", C.green) if on else C.off, o.get("r", 14))
 	if hot == id and on: rect(x, y, W, H, Color(1, 1, 1, .22), o.get("r", 14), C.gold)

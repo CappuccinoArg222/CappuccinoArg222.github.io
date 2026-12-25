@@ -37,6 +37,23 @@ openxr/startup_alert=false
 shaders/enabled=true
 
 [shader_globals]
+
+detalle={
+"type": "sampler2DArray",
+"value": ""
+}
+modo={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+linterna_p={
+"type": "vec4",
+"value": Vector4(0, -50, 0, 0)
+}
+linterna_d={
+"type": "vec4",
+"value": Vector4(0, 0, -1, 0)
+}
 mugre={
 "type": "sampler2D",
 "value": ""

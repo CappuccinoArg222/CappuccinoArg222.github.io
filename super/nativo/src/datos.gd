@@ -1,5 +1,6 @@
 extends RefCounted
 ## Catálogo y números del juego: los mismos que la versión web (datos.json lo genera herramientas/exportar.py).
+const Extra := preload("res://src/extra.gd")
 static var LIC: Array
 static var PROD: Array
 static var BY := {}
@@ -32,6 +33,8 @@ static func ent(v: Variant) -> Variant: # JSON trae todo con decimales
 static func cargar() -> void:
 	X = ent(JSON.parse_string(FileAccess.get_file_as_string("res://datos/datos.json")))
 	LIC = X.LIC; PROD = X.PROD; FURN = X.FURN; EXP = X.EXP; DEPO = X.DEPO; ROLES = X.ROLES; NAMES = X.NAMES; UPG = X.UPG; WALLS = X.WALLS; FLOORS = X.FLOORS; LOANS = X.LOANS; EVENTS = X.EVENTS; GOALS = X.GOALS; TUT = X.TUT; STORE = X.STORE
+	for k in Extra.FURN: FURN[k] = Extra.FURN[k].duplicate(true)
+	GOALS.append_array(Extra.GOALS)
 	for p in PROD: BY[p.id] = p
 	for k in X.C: C[k] = Color(X.C[k])
 

@@ -1,0 +1,36 @@
+extends RefCounted
+## Contenido que solo tiene la versión nativa: muebles, objetos, recetas, bandos, defensas, barrio y lugares para saquear.
+const FURN := {
+	"taller": {"name": "Banco de taller", "w": 4, "d": 2, "cost": 15000, "lvl": 3, "taller": true, "info": "Armas, trampas y mochilas con chatarra"},
+	"huerta": {"name": "Huerta con luz", "w": 4, "d": 2, "cost": 18000, "lvl": 4, "power": 80, "huerta": true, "deco": 3, "info": "Cuatro canteros: plantá, regá y cosechá"},
+	"cocina": {"name": "Cocina de campaña", "w": 4, "d": 2, "cost": 32000, "lvl": 6, "power": 180, "cocina": true, "deco": 2, "info": "Prepará platos calientes para vender"}}
+const GOALS := [["Primera expedición", "exped", 1, 60], ["Diez expediciones", "exped", 10, 400], ["Treinta expediciones", "exped", 30, 1500], ["Buen ojo: 5 tratos", "tratos", 5, 120], ["Coleccionista: 25 tratos", "tratos", 25, 700], ["Cocinero: 20 platos", "platos", 20, 150], ["Olla popular: 200 platos", "platos", 200, 900], ["Mano verde: 10 cosechas", "cosechas", 10, 120], ["Granjero: 80 cosechas", "cosechas", 80, 700], ["Carnicero: 25 cortes", "cortes", 25, 300], ["Tres jefes caídos", "jefes", 3, 500], ["Doce jefes caídos", "jefes", 12, 2500], ["Vecino ilustre", "barrio", 3, 600], ["El barrio volvió", "barrio", 6, 3000], ["Cuarenta charlas", "charlas", 40, 500], ["Nadie entra de noche", "persiana", 10, 500]]
+const FAC := {
+	"faro": {"name": "Los Faroleros", "c": "#d9a02c", "d": "Mantienen las luces prendidas. Odian el robo.", "b": "La luz cuesta 20 % menos y casi no hay apagones", "m": "La luz cuesta 20 % más", "rival": "oxi"},
+	"cara": {"name": "Caravana del Sur", "c": "#3f9a90", "d": "Comercian de asentamiento en asentamiento.", "b": "La mercadería cuesta 6 % menos", "m": "La mercadería cuesta 6 % más", "rival": "faro"},
+	"oxi": {"name": "Hijos del Óxido", "c": "#b0563a", "d": "Chatarreros duros. Conocen a los saqueadores.", "b": "La mitad de los asaltos y más chatarra", "m": "Más asaltos y más bravos", "rival": "cara"}}
+const OBJ := { # antigüedades: valor, pistas de una original y de una trucha
+	"reloj": ["Reloj de bolsillo", 9000, ["El segundero camina parejo", "Tiene grabado 1952", "Pesa lo que tiene que pesar"], ["El segundero está pintado", "Dice «Suisa»", "Es liviano como el plástico"]],
+	"camara": ["Cámara de fuelle", 14000, ["La lente está limpia", "El fuelle es de cuero", "El disparador hace clic"], ["La lente es un botón", "El fuelle es de cartón", "El disparador no se mueve"]],
+	"mate": ["Mate de plata", 11000, ["Tiene el sello del platero", "Está ennegrecido por los años", "La boca está gastada"], ["El imán se le pega", "La pintura se salta", "Todavía tiene la etiqueta"]],
+	"muneco": ["Robot de lata", 7000, ["La cuerda funciona", "Las letras están prensadas en la chapa", "Tiene olor a aceite"], ["La cuerda gira en falso", "Las letras son calcomanías", "Dice «hecho ayer»"]],
+	"globo": ["Globo terráqueo", 12000, ["Muestra países que ya no existen", "El eje es de bronce", "El papel está amarillo"], ["Le falta un continente", "El eje es un lápiz", "El mar todavía mancha"]],
+	"trofeo": ["Copa de campeones", 10000, ["Lleva los nombres de los ganadores", "La base es de mármol", "Suena como campana"], ["Ganador: «Nombre Apellido»", "La base es de telgopor", "Suena a lata"]],
+	"lampara": ["Farol a querosén", 8000, ["El tubo de vidrio es soplado", "La mecha está usada", "Tiene hollín de verdad"], ["El vidrio es una botella cortada", "La mecha es un cordón", "El hollín es marcador"]],
+	"llave": ["Llave de bóveda", 16000, ["Tiene un número de serie", "Los dientes están gastados", "Es de acero macizo"], ["El número está repetido", "Los dientes son todos iguales", "Se dobla con la mano"]],
+	"telefono": ["Teléfono de baquelita", 13000, ["El disco vuelve solo", "Tiene la agenda de la dueña", "La campanilla es de bronce"], ["El disco no gira", "El cable no va a ningún lado", "Adentro está vacío"]],
+	"valvula": ["Válvula de radio", 6000, ["El filamento está entero", "Marca visible en el vidrio", "Los contactos brillan"], ["El filamento es un alambre", "Es un foco pintado", "No tiene contactos"]]}
+const SEMI := {"tomate": "Tomate", "papa": "Papa", "zanahoria": "Zanahoria", "lechuga": "Lechuga", "morron": "Morrón", "cebolla": "Cebolla"}
+const REC := [["Fideos con tuco", {"fideos": 2, "tomatelata": 1}, 520, 1], ["Arroz del páramo", {"arroz": 2, "arvejas": 1}, 560, 1], ["Tortilla de papas", {"papa": 3, "cebolla": 1, "aceite": 1}, 900, 6], ["Guiso carrero", {"lentejas": 1, "arvejas": 1, "papa": 2}, 1150, 8], ["Pollo a la chapa", {"pollo": 1, "morron": 1, "limon": 1}, 1900, 33], ["Ensalada mutante", {"lechuga": 1, "tomate": 2, "zanahoria": 1}, 850, 6]] # nombre, ingredientes para 6 platos, precio, nivel
+const TALLER := [ # id, nombre, qué hace, chatarra, plata, máximo
+	["machete", "Machete eléctrico", "Cuerpo a cuerpo: corta de un golpe", 25, 60, 1], ["recortada", "Recortada de caño", "Dos tiros que arrancan pedazos", 60, 180, 1], ["filo", "Filo y pólvora", "+25 % de daño a machete y recortada", 40, 120, 4],
+	["mochila", "Mochila más grande", "+4 lugares en las expediciones", 30, 80, 4], ["linterna", "Linterna mejorada", "Alumbra más lejos", 20, 50, 3], ["vendas", "Vendas", "Curan 40 de vida", 4, 15, 9], ["nafta", "Bidón de nafta", "Para el generador en los apagones", 5, 20, 6],
+	["barr", "Barricadas en la vereda", "Frenan a los saqueadores. Más nivel, más aguante", 25, 60, 5], ["puas", "Púas en el piso", "Lastiman las piernas", 20, 50, 4], ["minas", "Mina casera", "Explota una sola vez", 12, 40, 4], ["cerco", "Cerco eléctrico", "Descarga cada tanto al que se acerca", 70, 250, 3]]
+const BARRIO := [ # nombre, qué cambia, plata, chatarra, nivel
+	["Limpiar la calle", "Se van los escombros y los incendios", 30000, 20, 5], ["Faroles nuevos", "Luz de noche en toda la cuadra", 70000, 40, 10], ["Canteros y murales", "Verde y color en las veredas", 130000, 60, 16], ["Panadería de Rosa", "Abre el primer vecino", 220000, 80, 23], ["Taller y bicicletería", "Se mueve el barrio", 350000, 110, 30], ["La plaza y su feria", "Fuente, juegos y guirnaldas", 600000, 150, 38]]
+const LUGAR := {
+	"farmacia": {"name": "Farmacia abandonada", "lvl": 3, "d": "Remedios, cosmética y sombras que caminan", "ene": ["palido", "bug", "bug"], "n": 5, "lic": ["perfumeria", "limpieza", "bebidas"], "obj": "Caja de antibióticos"},
+	"subte": {"name": "Subte inundado", "lvl": 9, "d": "Andenes a oscuras, vagones y nidos de bichos", "ene": ["palido", "palido", "bug", "bug"], "n": 8, "lic": ["golosinas", "bazar", "conservas", "bodega"], "obj": "Válvula de transmisión"},
+	"deposito": {"name": "Depósito militar", "lvl": 16, "d": "Raciones, armas y saqueadores atrincherados", "ene": ["raider", "raider", "palido", "bug"], "n": 10, "lic": ["conservas", "gourmet", "bazar", "bodega"], "obj": "Archivo del coronel"}}
+const JEFES := {"caldera": ["Caldera", "Aguanta todo. Apuntale a las piernas"], "martillo": ["El Martillo", "Rompe barricadas de a tres golpes"], "mecha": ["Mecha", "Tira molotovs: apagá el fuego"], "enjambre": ["La Enjambre", "Suelta bichos sin parar"], "patrona": ["LA PATRONA", "El escudo frena los tiros: volale el brazo"]}
+const ARMAS := {"rayos": "Lanzarrayos", "machete": "Machete", "recortada": "Recortada"}
