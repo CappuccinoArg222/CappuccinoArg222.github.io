@@ -10,7 +10,7 @@ export const snap = (k, r, x, z) => { const [w, d] = dims({ k, r }), s = (v, n) 
 
 export class Sim {
   constructor(save, rng = Math.random) {
-    this.rng = rng; this.ev = []; this.cust = []; this.tick0 = 0;
+    this.rng = rng; this.ev = []; this.cust = []; this.foes = []; this.raid = null; this.tick0 = 0;
     if (save) { this.S = JSON.parse(save); if (this.S.v !== 1 || !Array.isArray(this.S.furn)) throw Error('partida inválida'); this.S.boxes.forEach(b => { if (b.at !== 'f' && b.at !== 'r') this.floorBox(b); }); }
     else {
       this.S = { v: 1, id: 100, day: 1, t: OPEN, phase: 'pre', money: 35000, xp: 0, lvl: 1, rep: 50, lic: ['basico'], exp: 0, dep: 0, furn: [], boxes: [], price: {}, mk: {}, staff: [], upg: {}, loans: [], goals: [], st: {}, today: {}, hist: [], dirt: [], wall: 0, floor: 0, event: null, tut: 0, orders: [], truck: [], won: false };
@@ -121,14 +121,14 @@ export class Sim {
   // ---------- jornada ----------
   open() { if (this.S.phase !== 'pre') return false; this.S.phase = 'open'; this.spawnT = 2; this.emit('open'); return true; }
   newDay(first) {
-    const S = this.S; S.t = OPEN; S.phase = 'pre'; S.today = {}; this.cust = [];
+    const S = this.S; S.t = OPEN; S.phase = 'pre'; S.today = {}; this.cust = []; this.foes = []; this.raid = null; const boss = S.day % 10 === 0 && S.lvl >= 8; S.raidAt = !first && S.lvl >= 5 && (boss || this.rng() < .34) ? OPEN + 120 + Math.floor(this.rng() * 480) : 0; S.raidBoss = boss;
     if (!first) for (const p of PROD) { S.mk[p.id] = clamp(S.mk[p.id] + (this.rng() - .5) * .16 + (1 - S.mk[p.id]) * .12, .78, 1.28); }
     const es = EVENTS.filter(e => e.lvl <= S.lvl); S.event = es.length && this.rng() < .42 ? es[Math.floor(this.rng() * es.length)] : null;
     S.orders = []; if (S.furn.some(f => FURN[f.k].online)) { const n = 1 + Math.floor(this.rng() * (1 + S.lvl / 14)); for (let i = 0; i < n; i++) this.newOrder(); }
     this.emit('day'); }
   newOrder() { const S = this.S, ps = this.products, o = { id: S.id++, name: NAMES[Math.floor(this.rng() * NAMES.length)], items: [] }, n = 2 + Math.floor(this.rng() * Math.min(5, 1 + S.lvl / 9)); for (let i = 0; i < n; i++) { const p = ps[Math.floor(this.rng() * ps.length)]; if (!o.items.some(q => q.p === p.id)) o.items.push({ p: p.id, n: 1 + Math.floor(this.rng() * 4), d: 0 }); } o.pay = Math.round(o.items.reduce((a, q) => a + q.n * this.market(BY[q.p]), 0) * 1.4 + 500); S.orders.push(o); }
   fillOrder(id) { for (const o of this.S.orders) for (const q of o.items) if (q.p === id && q.d < q.n) { q.d++; if (o.items.every(q => q.d >= q.n)) { this.S.orders.splice(this.S.orders.indexOf(o), 1); this.earn(o.pay); this.stat('online'); this.gain(20 + Math.round(o.pay / 200)); this.happy(1); this.emit('online', o); } else this.emit('orderstep'); return true; } return false; }
-  bills() { const S = this.S, { W, D } = this.dim, pw = S.furn.reduce((a, f) => a + (FURN[f.k].power || 0), 0) * (1 - .12 * this.upg('energia')); return { alquiler: Math.round(W * D * 22 + (S.dep ? DEPO[S.dep - 1].d * 5 * 18 : 0)), luz: Math.round(400 + pw), sueldos: S.staff.reduce((a, s) => a + this.wage(s), 0), cuotas: S.loans.reduce((a, l) => a + l.q, 0) }; }
+  bills() { const S = this.S, { W, D } = this.dim, pw = S.furn.reduce((a, f) => a + (FURN[f.k].power || 0), 0) * (1 - .12 * this.upg('energia')) * (1 - Math.max(0, ...S.furn.map(f => FURN[f.k].saves || 0))); return { alquiler: Math.round(W * D * 22 + (S.dep ? DEPO[S.dep - 1].d * 5 * 18 : 0)), luz: Math.round(400 + pw), sueldos: S.staff.reduce((a, s) => a + this.wage(s), 0), cuotas: S.loans.reduce((a, l) => a + l.q, 0) }; }
   endDay() {
     const S = this.S; if (S.phase !== 'closed') return null; const b = this.bills(), t = S.today; for (const k in b) this.pay(b[k], k); S.loans = S.loans.filter(l => --l.left > 0); for (const o of S.orders) this.happy(-1);
     const cogs = t.cogs || 0, exp = Object.values(b).reduce((a, c) => a + c, 0), r = { day: S.day, rev: t.rev || 0, cogs, exp, net: (t.rev || 0) - cogs - exp, cust: t.cust || 0, units: t.units || 0, lost: t.lost || 0, pricey: t.pricey || 0, missing: t.missing || 0, bills: b, rep: Math.round(S.rep) };
@@ -145,7 +145,7 @@ export class Sim {
   say(c, t) { c.say = t; c.sayT = 3.5; }
   find(id, c) { let best = null, bd = 1e9; for (const f of this.S.furn) if (f.slots) f.slots.forEach((s, k) => { if (s.p !== id || s.n < 1) return; const p = this.stand(f, k); if (!p) return; const d = Math.hypot(p[0] - c.x, p[1] - c.z) + this.rng() * 2; if (d < bd) { bd = d; best = { f, k, p }; } }); return best; }
   stepCust(c, dt) {
-    if (c.sayT) { c.sayT -= dt; if (c.sayT <= 0) { c.say = null; c.sayT = 0; } } const S = this.S;
+    if (c.sayT) { c.sayT -= dt; if (c.sayT <= 0) { c.say = null; c.sayT = 0; } } const S = this.S; c.fear = !!this.raid && this.foes.some(f => f.z < 1.5) && c.st !== 'out' && c.st !== 'flee' && c.z < 0; if (c.fear) { c.mov = false; return; }
     switch (c.st) {
       case 'in': if (this.go(c, 4 + (c.seed % 10 - 4.5) * .08, -.7, c.sp, dt, .45)) { c.st = 'next'; this.emit('chime'); } break;
       case 'next': {
@@ -154,7 +154,7 @@ export class Sim {
         c.f = h.f; c.k = h.k; c.to = h.p; c.st = 'goto'; break; }
       case 'goto': if (!S.furn.includes(c.f) || c.f.slots[c.k].p !== c.list[0].p || !c.f.slots[c.k].n) { c.f = null; c.st = 'next'; break; } c.to = this.stand(c.f, c.k); if (!c.to) { c.f = null; c.st = 'next'; break; } if (this.go(c, c.to[0], c.to[1], c.sp, dt, .22)) { c.st = 'pick'; c.w = .7 + this.rng() * .8; const [a, b] = rot(c.f, FURN[c.f.k].slots[c.k].x, 0); c.ang = Math.atan2(a - c.x, b - c.z); } break;
       case 'pick': if ((c.w -= dt) > 0) break; { const q = c.list[0], p = BY[q.p], s = c.f.slots[c.k];
-        if (!c.took && !c.thief && this.rng() > this.want(p)) { this.say(c, `¡Qué cara la ${p.name.toLowerCase()}!`.replace(/la (?=(arroz|aceite|azúcar|agua|jugo|energizante|café|té|cereal|yogur|queso|dulce|atún|choclo|pan |budín|deterg|jabón|rollo|aroma|limón|tomate|durazno|morrón|alfajor|chocolate|turrón|shampoo|acond|papel|desod|helado|asado|pollo|jamón|salame|aliment|vino|aperit|cuaderno|repasador))/, 'el ')); this.stat('pricey'); this.happy(-.06); c.mood--; c.list.shift(); c.f = null; c.st = 'next'; break; }
+        if (!c.took && !c.thief && this.rng() > this.want(p)) { this.say(c, `${p.name}: ¡qué caro!`); this.stat('pricey'); this.happy(-.06); c.mood--; c.list.shift(); c.f = null; c.st = 'next'; break; }
         if (s.p === q.p && s.n > 0) { s.n--; this.emit('items', { f: c.f, k: c.k }); const e = c.cart.find(e => e.p === q.p); e ? e.n++ : c.cart.push({ p: q.p, n: 1, price: S.price[q.p] }); c.took = true; if (S.price[q.p] < this.market(p) * .96) this.happy(.03); q.n--; } else q.n = 0;
         if (q.n > 0) c.w = .35; else { c.took = false; c.list.shift(); c.f = null; c.st = 'next'; } } break;
       case 'queue': {
@@ -171,6 +171,24 @@ export class Sim {
   restock(cart) { for (const e of cart) for (const f of this.S.furn) f.slots?.forEach((s, k) => { while (e.n > 0 && s.p === e.p && s.n < this.cap(f, k, BY[e.p])) { s.n++; e.n--; } }); this.emit('items'); }
   catchThief(c) { if (c.st !== 'flee') return false; this.restock(c.cart); c.cart = []; c.st = 'out'; this.say(c, '¡Perdón!'); this.stat('caught'); this.gain(25); this.happy(.6); this.emit('caught'); return true; }
   cleanDirt(d, a) { d.s -= a; if (d.s > 0) return false; const i = this.S.dirt.indexOf(d); if (i >= 0) this.S.dirt.splice(i, 1); this.stat('clean'); this.gain(4); this.emit('clean'); return true; }
+
+  // ---------- asaltos y bichos ----------
+  startRaid() { const S = this.S, n = Math.min(12, 2 + Math.floor(S.lvl / 5)); S.raidAt = 0; this.raid = { wait: 9, left: n, n, boss: S.raidBoss, lost: 0 }; S.raidBoss = false; this.emit('raid', this.raid); }
+  addFoe(kind) { const S = this.S, l = this.rng() < .5, bug = kind === 'bug', { W, D } = this.dim, p = bug ? this.near(1 + this.rng() * (W - 2), -2 - this.rng() * (D - 3)) : [l ? -7 : 21, 1.6 + this.rng() * 1.4], hp = bug ? 1 : kind === 'boss' ? 14 + Math.floor(S.lvl / 2) : 2 + Math.floor(S.lvl / 14); const f = { id: S.id++, seed: Math.floor(this.rng() * 1e6), kind, x: p[0], z: p[1], ang: 0, hp, max: hp, st: 'come', loot: [], t: 0 }; this.foes.push(f); return f; }
+  hit(f, dmg = 1, by) { if (f.st === 'down' || f.gone) return false; f.hp -= dmg; f.hurt = .35; this.emit('hit', f); if (f.hp > 0) return true; f.st = 'down'; f.t = 1.6; this.restock(f.loot); f.loot = []; const S = this.S, bug = f.kind === 'bug'; this.stat(bug ? 'bugs' : 'caught'); this.gain(bug ? 3 : f.kind === 'boss' ? 120 + S.lvl * 4 : 14); if (!bug) this.earn(f.kind === 'boss' ? 12000 + S.lvl * 900 : 400 + S.lvl * 40, 0); this.emit('down', f); return true; }
+  stepFoe(f, dt) { const S = this.S; f.t -= dt; if (f.hurt > 0) f.hurt -= dt; if (f.st === 'down') { if (f.t <= 0) f.gone = true; return; }
+    if (f.kind === 'bug') { if (!f.to || this.go(f, f.to[0], f.to[1], 1.5, dt, .1)) { f.to = this.near(1 + this.rng() * (this.dim.W - 2), -1 - this.rng() * (this.dim.D - 2)); } this.happy(-dt * .003); return; }
+    const boss = f.kind === 'boss', v = (boss ? .75 : 1.5) * (f.hurt > 0 ? .3 : 1);
+    if (f.st === 'come') { if (this.go(f, 4 + (f.seed % 10 - 4.5) * .08, -.8, v, dt, .45)) { f.st = 'loot'; f.t = 2.5; } }
+    else if (f.st === 'loot') { if (boss) { const r = this.regs[0], [x, z] = rot(r, .35, .9), p = this.near(x, z); if (!this.go(f, p[0], p[1], v, dt, .3)) { f.t = 3; return; } if (f.t <= 0) { const c = Math.round(Math.max(0, S.money) * .06); this.pay(c, 'asaltos'); this.raid && (this.raid.lost += c); f.st = 'run'; this.emit('robbed', c); } return; }
+      if (!f.f || !S.furn.includes(f.f)) { const o = []; for (const g of S.furn) g.slots?.forEach((s, k) => { if (s.n && this.stand(g, k)) o.push([g, k]); }); if (!o.length) { f.st = 'run'; return; } [f.f, f.k] = o[Math.floor(this.rng() * o.length)]; }
+      const p = this.stand(f.f, f.k), s = f.f.slots[f.k]; if (!p) { f.f = null; return; } if (!this.go(f, p[0], p[1], v, dt, .25)) { f.t = 2; return; } f.ang = Math.atan2(f.f.x - f.x, f.f.z - f.z); f.work = true; if (f.t <= 0) { const n = Math.min(6, s.n); if (n) { s.n -= n; f.loot.push({ p: s.p, n }); this.emit('items'); } f.st = 'run'; f.work = false; } }
+    else if (this.go(f, f.seed % 2 ? -7.4 : 22, 2, v * 1.15, dt, .5)) { f.gone = true; for (const l of f.loot) { const c = l.n * BY[l.p].cost; if (this.raid) this.raid.lost += c; this.stat('stolen', c); } } }
+  stepFoes(dt) { const S = this.S, R = this.raid; if (!R && S.phase === 'open') { if (S.raidAt && S.t >= S.raidAt) this.startRaid(); else if (S.lvl >= 3 && this.foes.length < 5 && this.rng() < dt * .004 * (1 + S.dirt.length)) this.addFoe('bug'); }
+    if (R && (R.wait -= dt) <= 0 && R.left > 0) { R.wait = 1.6; R.left--; this.addFoe(R.boss && R.left === 0 ? 'boss' : 'raider'); }
+    for (const f of this.foes) this.stepFoe(f, dt); this.foes = this.foes.filter(f => !f.gone); const T = this.foes.filter(f => f.st !== 'down'); 
+    if (R) for (const g of S.furn) { const d = FURN[g.k]; if (!d.turret) continue; const o = T.find(f => f.kind !== 'bug' && f.st !== 'down' && Math.hypot(f.x - g.x, f.z - g.z) < d.turret); g._aim = o ? Math.atan2(o.x - g.x, o.z - g.z) : null; g._cd = (g._cd || 0) - dt; if (o && g._cd <= 0) { g._cd = 1.5; this.emit('shot', { a: [g.x, 1.15, g.z], b: [o.x, 1.1, o.z] }); this.hit(o, 1); } }
+    if (R && !R.left && !this.foes.some(f => f.kind !== 'bug')) { this.raid = null; const won = !R.lost; if (won) { this.stat('raids'); this.happy(3); this.gain(30 + S.lvl * 4); } else this.happy(-1.5); this.emit('raidend', { won, lost: R.lost }); this.checkGoals(); } }
 
   // ---------- caja registradora ----------
   scan(r, i, by) { const it = r._items?.[i]; if (r._phase !== 'scan' || !it || it.ok) return false; it.ok = true; if (by === 'yo') this.stat('scanned'); this.emit('beep', r); if (r._items.every(q => q.ok)) this.askPay(r); return true; }
@@ -192,8 +210,8 @@ export class Sim {
   stepStaff(s, dt) {
     const S = this.S, v = 1.15 + s.lvl * .1 + (s.role === 'repositor' ? .08 * this.upg('logistica') : 0);
     if (s.role === 'cajero') { let f = S.furn.find(f => f.id === s.f); if (!f || (f._man && f._man !== s)) { f = this.regs.filter(r => !FURN[r.k].auto && !r._man).at(-1); s.f = f?.id; if (f) f._man = s; } if (f && !f._q?.length) { const o = this.regs.find(r => !FURN[r.k].auto && !r._man && !r._me && r._q?.length); if (o) { f._man = null; f = o; s.f = o.id; } } if (!f) { this.go(s, 4, -2.3, v, dt); return; } f._man = s; const [x, z] = rot(f, .35, -.8), n = this.near(x, z); if (this.go(s, n[0], n[1], v, dt)) { s.ang = Math.atan2(f.x - s.x, f.z - s.z); this.autoCash(f, dt, (1.5 - s.lvl * .16) * (1 - .07 * this.upg('lector'))); s.work = !!f._c; } return; }
-    if (s.role === 'limpieza') { const d = S.dirt[0]; s.work = false; if (!d) { this.idle(s, v, dt); return; } if (this.go(s, d.x, d.z + .01, v, dt)) { s.work = true; this.cleanDirt(d, dt * (.25 + s.lvl * .12)); } return; }
-    if (s.role === 'guardia') { const c = this.cust.find(c => c.st === 'flee'); if (c) { this.go(s, c.x, c.z, v * 1.75, dt); if (Math.hypot(c.x - s.x, c.z - s.z) < .9) this.catchThief(c); } else this.go(s, 2.4 + (s.id % 2) * 3.1, -.7, v, dt); return; }
+    if (s.role === 'limpieza') { const d = S.dirt[0]; s.work = false; const g = !d && this.foes.find(f => f.kind === 'bug' && f.st !== 'down'); if (g) { if (this.go(s, g.x, g.z, v * 1.5, dt, .5)) this.hit(g); return; } if (!d) { this.idle(s, v, dt); return; } if (this.go(s, d.x, d.z + .01, v, dt)) { s.work = true; this.cleanDirt(d, dt * (.25 + s.lvl * .12)); } return; }
+    if (s.role === 'guardia') { s._cd = (s._cd || 0) - dt; const e = this.foes.filter(f => f.kind !== 'bug' && f.st !== 'down').sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0]; s.aim = !!e; if (e) { const d = Math.hypot(e.x - s.x, e.z - s.z); if (d > 4.5) this.go(s, 4, -1.4, v * 1.5, dt, .2); s.ang = Math.atan2(e.x - s.x, e.z - s.z); if (d < 6 && s._cd <= 0) { s._cd = 1.9 - s.lvl * .2; this.emit('shot', { a: [s.x, 1.3, s.z], b: [e.x, 1.1, e.z] }); this.hit(e, 1); } return; } const c = this.cust.find(c => c.st === 'flee'); if (c) { this.go(s, c.x, c.z, v * 1.75, dt); if (Math.hypot(c.x - s.x, c.z - s.z) < .9) this.catchThief(c); } else this.go(s, 2.4 + (s.id % 2) * 3.1, -.7, v, dt); return; }
     if (s.role === 'compras') { s._t = (s._t || 0) - dt; if (s._t <= 0) { s._t = 25; this.autoOrder(); } this.idle(s, v, dt); return; }
     // repositor
     let j = s._job; if (!j) { s._t = (s._t || 0) - dt; if (s._t > 0) { this.idle(s, v, dt); return; } s._t = 1.2; j = s._job = this.jobStock(); if (!j) { const b = S.boxes.find(b => b.at === 'f' && b.z > 0), r = b && S.furn.find(f => FURN[f.k].rack && this.rackFree(f) >= 0 && this.stand(f, 0)); if (b && r && !S.staff.some(o => o._job?.b === b)) j = s._job = { f: r, k: 0, b, store: true }; } if (!j) return; j.st = 'box'; }
@@ -210,9 +228,9 @@ export class Sim {
   // ---------- paso ----------
   tick(dt) {
     const S = this.S; for (const t of [...S.truck]) if ((t.t -= dt) <= 0) { S.truck.splice(S.truck.indexOf(t), 1); for (const [id, n] of Object.entries(t.cart)) for (let i = 0; i < n; i++) this.dropBox(id, BY[id].box); this.emit('delivered'); this.emit('boxes'); }
-    if (S.phase === 'open') { S.t += dt * (CLOSE - OPEN) / DAY; if (S.t >= CLOSE) { S.t = CLOSE; S.phase = 'closing'; this.emit('closing'); } else if ((this.spawnT = (this.spawnT ?? 2) - dt) <= 0) { this.spawnT = Math.min(30, -Math.log(1 - this.rng()) / this.rate()); if (this.cust.length < MAXC) this.spawn(); } }
+    if (S.phase === 'open') { S.t += dt * (CLOSE - OPEN) / DAY; if (S.t >= CLOSE) { S.t = CLOSE; S.phase = 'closing'; this.emit('closing'); } else if ((this.spawnT = (this.spawnT ?? 2) - dt) <= 0) { this.spawnT = Math.min(30, -Math.log(1 - this.rng()) / this.rate()); if (this.cust.length < MAXC && !this.raid) this.spawn(); } }
     for (const c of this.cust) this.stepCust(c, dt); this.cust = this.cust.filter(c => !c.gone);
-    if (S.phase === 'closing' && !this.cust.length) { S.phase = 'closed'; this.emit('closed'); }
+    this.stepFoes(dt); if (S.phase === 'closing' && !this.cust.length && !this.raid) { S.phase = 'closed'; this.emit('closed'); }
     for (const s of S.staff) this.stepStaff(s, dt); for (const r of this.regs) if (FURN[r.k].auto) this.autoCash(r, dt, 1.9 * (1 - .07 * this.upg('lector')));
     if (S.phase === 'open') this.happy((52 - S.rep) * dt * .0004 - S.dirt.length * dt * .0012); // la reputación tiende al medio; la mugre la baja
     const L = this.cust; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.st === 'pay' || b.st === 'pay' || a.st === 'pick' || b.st === 'pick') continue; const x = a.x - b.x, z = a.z - b.z, d = x * x + z * z; if (d > .16 || d < 1e-6) continue; const l = Math.sqrt(d), k = (.4 - l) * .5 * Math.min(1, dt * 6); for (const [o, s] of [[a, k], [b, -k]]) { const nx = o.x + x / l * s, nz = o.z + z / l * s; if (this.link(cz(o.z) * NX + cx(o.x), cz(nz) * NX + cx(nx)) || cz(o.z) * NX + cx(o.x) === cz(nz) * NX + cx(nx)) { o.x = nx; o.z = nz; } } } }
