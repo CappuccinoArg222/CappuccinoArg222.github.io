@@ -11,5 +11,17 @@
         "07:21:A6:6A:10:E5:88:83:41:97:D6:E3:98:FF:BF:9E:DD:CE:84:9E:0A:6D:54:07:EE:4C:C3:11:0D:BF:CE:86"
       ]
     }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.cappuccinoarg222.superbarrio",
+      "sha256_cert_fingerprints": [
+        "0C:16:6A:E7:0A:8F:28:1E:69:51:D7:B3:42:B2:0C:AA:FB:96:46:16:10:1D:F9:20:B3:D4:E3:B0:2A:44:8A:D8"
+      ]
+    }
   }
 ]
