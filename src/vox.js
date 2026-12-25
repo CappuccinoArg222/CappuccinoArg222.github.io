@@ -39,6 +39,18 @@ export const PREFAB = {
   mortar: build(4, 4, (b, s) => { b(0, 0, 0, 3, 0, 3, CONC2); s(0, 1, 0, 3, 2, 3, TARP); b(1, 1, 1, 2, 5, 2, DARK); b(1, 6, 1, 2, 6, 1, AMBER); }),
   hangar: build(8, 8, (b, s) => { b(0, 0, 0, 7, 0, 7, CONC2); s(0, 1, 0, 7, 3, 7, DARK); b(1, 4, 1, 6, 4, 6, STEEL); b(1, 4, 1, 6, 4, 1, CYAN); b(1, 4, 6, 6, 4, 6, CYAN); b(3, 4, 3, 4, 4, 4, CYAN); b(0, 4, 0, 0, 7, 0, RUST); b(0, 8, 0, 0, 8, 0, PINK); b(2, 1, 7, 5, 2, 7, HAZARD); }),
   mine: build(2, 2, (b) => { b(0, 0, 0, 1, 0, 1, DARK); b(0, 0, 0, 0, 0, 0, PINK); }),
+  solar: build(6, 6, (b) => { b(0, 0, 0, 5, 0, 5, CONC2); b(2, 1, 2, 3, 3, 3, STEEL); b(0, 4, 0, 5, 4, 5, SOLAR); b(0, 4, 0, 5, 4, 0, STEEL); b(0, 4, 5, 5, 4, 5, STEEL); b(2, 4, 1, 2, 4, 4, CYAN); }),
+  cantina: build(10, 8, (b, s) => { b(0, 0, 0, 9, 0, 7, WOOD); s(0, 1, 0, 9, 4, 4, BRICK); b(1, 1, 4, 8, 3, 4, AIR); b(1, 1, 4, 8, 1, 4, WOOD); b(0, 4, 5, 9, 4, 6, TARP); b(0, 1, 6, 0, 3, 6, WOOD); b(9, 1, 6, 9, 3, 6, WOOD); b(2, 5, 4, 7, 6, 4, PINK); b(1, 5, 1, 1, 7, 1, RUST); b(3, 1, 6, 3, 1, 6, ORANGE); b(6, 1, 6, 6, 1, 6, ORANGE); b(1, 4, 2, 8, 4, 2, AMBER); }),
+  silo: build(6, 6, (b, s) => { b(0, 0, 0, 5, 0, 5, CONC2); s(0, 1, 0, 5, 3, 5, DARK); b(0, 4, 0, 5, 4, 5, HAZARD); for (const x of [1, 4]) for (const z of [1, 4]) { b(x, 4, z, x, 6, z, WHITE); b(x, 7, z, x, 7, z, RED); } b(2, 4, 2, 3, 5, 3, AMBER); }),
+  flamer: build(4, 4, (b) => { b(0, 0, 0, 3, 1, 3, CONC2); b(1, 2, 1, 2, 3, 2, RUST); b(0, 2, 0, 0, 5, 0, RED); b(3, 2, 0, 3, 5, 0, RED); }),
+  kennel: build(6, 6, (b, s) => { b(0, 0, 0, 5, 0, 5, CONC2); s(0, 1, 0, 5, 3, 5, STEEL); b(1, 1, 5, 4, 2, 5, BLACK); b(0, 4, 0, 5, 4, 2, TEAL); b(1, 3, 5, 4, 3, 5, CYAN); }),
+  decoy: build(4, 4, (b) => { b(0, 0, 0, 3, 0, 3, DARK); b(1, 1, 1, 2, 3, 2, WOOD); b(0, 4, 1, 3, 6, 2, ORANGE); b(1, 7, 1, 2, 8, 2, PINK); }),
+  grenade: build(2, 2, (b) => { b(0, 0, 0, 1, 1, 1, GREEN); b(0, 2, 0, 0, 2, 0, STEEL); }),
+  bomb: build(4, 4, (b) => { b(1, 0, 0, 2, 3, 3, DARK); b(0, 0, 1, 3, 3, 2, DARK); b(0, 1, 1, 3, 1, 2, RED); b(1, 4, 1, 2, 4, 2, AMBER); }),
+  napalm: build(3, 3, (b) => { b(0, 0, 0, 2, 3, 2, ORANGE); b(0, 2, 0, 2, 2, 2, BLACK); b(1, 4, 1, 1, 4, 1, AMBER); }),
+  cryo: build(3, 3, (b) => { b(0, 0, 0, 2, 3, 2, WHITE); b(0, 1, 0, 2, 2, 2, CYAN); b(1, 4, 1, 1, 4, 1, STEEL); }),
+  gravity: build(4, 4, (b) => { b(1, 0, 1, 2, 3, 2, PINK); b(0, 1, 0, 3, 2, 3, BLACK); b(1, 1, 0, 2, 2, 3, PINK); }),
+  cluster: build(4, 4, (b) => { b(0, 0, 0, 3, 2, 3, HAZARD); for (const x of [0, 2]) for (const z of [0, 2]) b(x, 3, z, x, 3, z, RED); b(0, 1, 0, 3, 1, 3, BLACK); }),
   car: build(8, 4, (b) => { b(0, 1, 0, 7, 2, 3, TEAL); b(2, 3, 0, 5, 3, 3, GLASS); b(2, 4, 0, 5, 4, 3, TEAL); b(3, 4, 1, 4, 4, 2, RUST); for (const x of [1, 6]) { b(x, 0, 0, x, 1, 0, BLACK); b(x, 0, 3, x, 1, 3, BLACK); } b(0, 2, 1, 0, 2, 2, DARK); }),
   truck: build(12, 5, (b) => { b(0, 1, 0, 11, 1, 4, DARK); b(0, 2, 0, 2, 5, 4, ORANGE); b(0, 4, 1, 0, 4, 3, GLASS); b(4, 2, 0, 11, 5, 4, RUST); b(4, 4, 0, 11, 4, 0, WHITE); b(4, 4, 4, 11, 4, 4, WHITE); for (const x of [1, 6, 10]) { b(x, 0, 0, x, 1, 0, BLACK); b(x, 0, 4, x, 1, 4, BLACK); } b(3, 1, 2, 3, 3, 2, DARK); }),
   barrel: build(2, 2, (b) => { b(0, 0, 0, 1, 2, 1, RED); b(0, 1, 0, 1, 1, 1, HAZARD); }),
@@ -173,10 +185,10 @@ export class Vox {
     }
     for (const g of gates.values()) for (const c of g.cells) if (this.pass[c] === 0 || this.pass[c] === 3) { this.pass[c] = 3; this.bid[c] = g.id; }
   }
-  flow(goals) { // distancia de cada celda a la meta para los enemigos; romper paredes cuesta
+  flow(goals, heat) { // distancia de cada celda a la meta para los enemigos; romper paredes cuesta
     const f = this.field; f.fill(1e9); const B = [[]]; for (const c of goals) { f[c] = 0; B[0].push(c); }
     for (let k = 0; k < B.length; k++) { if (!B[k]) continue; for (const c of B[k]) { if (f[c] !== k) continue; const x = c % NW, z = c / NW | 0;
-      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Z = z + b; if (X < 0 || Z < 0 || X >= NW || Z >= ND) continue; const n = X + Z * NW, p = this.pass[n], q = k + 1 + (p === 1 ? 40 : p ? 14 : 0) + (Math.abs(this.hgt[n] - this.hgt[c]) > 2 ? 12 : 0); if (q < f[n]) { f[n] = q; (B[q] ??= []).push(n); } } } }
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Z = z + b; if (X < 0 || Z < 0 || X >= NW || Z >= ND) continue; const n = X + Z * NW, p = this.pass[n], q = k + 1 + (p === 1 ? 40 : p ? 14 : 0) + (Math.abs(this.hgt[n] - this.hgt[c]) > 2 ? 12 : 0) + (heat ? heat[n] | 0 : 0); if (q < f[n]) { f[n] = q; (B[q] ??= []).push(n); } } } }
   }
   path(from, isGoal, prev = new Int32Array(NW * ND)) { // ruta más corta para los aliados
     prev.fill(-1); prev[from] = from; const q = [from];
