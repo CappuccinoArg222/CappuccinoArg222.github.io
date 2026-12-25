@@ -44,7 +44,7 @@ jobs:
       - name: Autorizar esta firma en el sitio
         run: |
           mkdir -p .well-known; F=.well-known/assetlinks.json; [ -f $F ] || echo '[]' > $F
-          jq --arg fp "$FP" '[{relation:["delegate_permission/common.handle_all_urls"],target:{namespace:"android_app",package_name:"io.github.cappuccinoarg222.manodedios",sha256_cert_fingerprints:((.[0].target.sha256_cert_fingerprints // []) + [$fp])}}]' $F > t && mv t $F
+          jq --arg fp "$FP" '[{relation:["delegate_permission/common.handle_all_urls"],target:{namespace:"android_app",package_name:"io.github.cappuccinoarg222.manodedios",sha256_cert_fingerprints:((.[0].target.sha256_cert_fingerprints // []) + [$fp])}}] + .[1:]' $F > t && mv t $F
           git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
           git add $F; git commit -m "Autorizar firma del APK $N"; git pull --rebase; git push
           gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "::warning::No pude pedir la publicación del sitio; revisá Settings > Pages."
