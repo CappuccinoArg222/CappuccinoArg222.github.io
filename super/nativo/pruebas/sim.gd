@@ -69,7 +69,7 @@ func cortes() -> void: # desmembrar cambia la pelea
 	s.raid.boss = false
 	for f in s.foes: s.hit(f, 99)
 	s.tick(.05); ok(s.raid == null and s.foes.size() > 0, "el asalto termina con los cuerpos todavía en el piso")
-	ok(s.pa.charla != null and s.pa.charla.ops.size() == 4, "final de la historia"); s.pa.charla.ops[3][1].call(); ok(s.pa.X.fin == "barrio", "elige el final")
+	ok(s.pa.charla != null and s.pa.charla.ops.size() == 4, "final de la historia"); s.pa.despues(); s.S.phase = "closed"; s.endDay(); ok(s.pa.charla != null and s.S.raidAt != 720, "si no eligió, se lo vuelve a preguntar"); s.pa.charla.ops[3][1].call(); ok(s.pa.X.fin == "barrio", "elige el final")
 	for j in ["caldera", "martillo", "mecha", "enjambre"]:
 		s = Sim.new(null, 4); llenar(s); s.S.lvl = 15; s.open(); s.S.raidBoss = true; s.pa.X.jefe = ["caldera", "mecha", "martillo", "enjambre"].find(j); s.pa._fabrica("barr"); s.pa._fabrica("puas"); s.pa._fabrica("minas"); s.pa._fabrica("cerco"); s.startRaid(); ok(s.raid.j == j, "jefe " + j); var n := 0; var cosas := {}
 		while s.raid and n < 9000:
@@ -92,6 +92,7 @@ func vecinos(s: Sim) -> void: # un jugador atento: charla, enciende el generador
 	var p = s.pa
 	for v in p.amigos:
 		if v.st == "espera": charlar(s, v)
+	if p.charla and p.charla.v.np == "fin": p.charla.ops[0][1].call()
 	if p.apagon > 0:
 		p.arranca(.1)
 		if p.X.nafta < 1 and p.X.chat >= 5: p.fabrica(E.TALLER.filter(func(e): return e[0] == "nafta")[0])

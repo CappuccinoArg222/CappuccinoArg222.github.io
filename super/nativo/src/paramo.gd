@@ -79,7 +79,8 @@ func agendar() -> void:
 	if s.S.event and s.S.event.has("storm"): agenda.append([600 + azar() * 300, "pico"])
 	agenda = agenda.filter(func(e): return e[0] > s.S.t)
 func _dia() -> void:
-	if flag("final") and X.fin == "": s.S.raidAt = 720; s.S.raidBoss = true
+	if flag("cayo"): gano() # quedó sin elegir quién se queda con el Cenit
+	elif flag("final") and X.fin == "": s.S.raidAt = 720; s.S.raidBoss = true
 	if X.pedF:
 		X.pedF.d -= 1
 		if X.pedF.d <= 0: quiere(X.pedF.f, -6); s.emit("msg", E.FAC[X.pedF.f].name + " se cansaron de esperar su pedido"); X.pedF = null
@@ -471,7 +472,7 @@ func perdio() -> void: # si se escapa, Quiroga vuelve en unos días con otro pla
 	X.flags.erase("final"); X.np.quiroga = {"paso": H.P.quiroga.pasos.size() - 1, "dia": s.S.day, "vino": s.S.day}; s.emit("msg", "La Patrona se escapó\nQuiroga va a volver con otro plan")
 func gano() -> void: # cayó La Patrona
 	if X.fin != "": return
-	var v := {"np": "fin", "name": "El barrio", "st": "", "x": 4.0, "z": -2.5}; X.riv.f = 0.0; X.riv.guerra = 0
+	X.flags.cayo = s.S.day; var v := {"np": "fin", "name": "El barrio", "st": "", "x": 4.0, "z": -2.5}; X.riv.f = 0.0; X.riv.guerra = 0
 	_dice(v, H.FIN.t, H.FIN.ops.map(func(o): return [o[0], _final.bind(v, o), true]))
 func _final(v: Dictionary, o: Array) -> void:
 	X.fin = o[1]

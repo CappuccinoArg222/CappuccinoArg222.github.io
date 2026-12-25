@@ -571,7 +571,7 @@ func cleanDirt(d: Dictionary, a: float) -> bool:
 # ---------- asaltos y bichos ----------
 func startRaid(cuantos_ := 0) -> void:
 	var n := cuantos_ if cuantos_ else mini(12, 2 + S.lvl / 5); S.raidAt = 0; raid = {"wait": 9.0 if not cuantos_ else .5, "left": n, "n": n, "boss": S.raidBoss and not cuantos_, "lost": 0, "j": ""}
-	if raid.boss: raid.j = "patrona" if pa.flag("final") and pa.X.fin == "" else ["caldera", "mecha", "martillo", "enjambre"][int(pa.X.jefe) % 4]
+	if raid.boss: raid.j = "patrona" if pa.flag("final") and not pa.flag("cayo") else ["caldera", "mecha", "martillo", "enjambre"][int(pa.X.jefe) % 4]
 	S.raidBoss = false; pa.charla = null; emit("raid", raid)
 func addFoe(kind: String) -> Dictionary:
 	var bug := kind == "bug"; var q := dim(); var p := near(1 + rnd() * (q.x - 2), -2 - rnd() * (q.y - 3)) if bug else Vector2(-7.0 if rnd() < .5 else 21.0, 1.6 + rnd() * 1.4); var hp: float = 1 if bug else ((14 + S.lvl / 2) * (1.8 if raid and raid.j == "patrona" else 1.0) if kind == "boss" else 3 + S.lvl / 12)
