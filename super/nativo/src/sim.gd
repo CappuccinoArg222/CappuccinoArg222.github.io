@@ -8,7 +8,7 @@ const DOOR := [3.0, 5.0]; const GATE := [-3.5, -2.0]; const DEPX := -5.0; const 
 const DIRS := [[1, 0, 5], [-1, 0, 5], [0, 1, 5], [0, -1, 5], [1, 1, 7], [1, -1, 7], [-1, 1, 7], [-1, -1, 7]]
 const VA := {"seco": "góndola", "frio": "heladera", "congelado": "freezer", "fresco": "exhibidor de frescos"}
 var S: Dictionary; var ev := []; var cust := []; var foes := []; var raid = null; var spawnT := 2.0
-var R := PackedByteArray(); var B := PackedByteArray(); var NB := PackedInt32Array(); var F := {}; var RE := PackedByteArray(); var _rng := RandomNumberGenerator.new()
+var R := PackedByteArray(); var B := PackedByteArray(); var NB := PackedInt32Array(); var F := {}; var nuevos := 0; var obra := 0; var amb := 0; var RE := PackedByteArray(); var _rng := RandomNumberGenerator.new()
 
 func _init(save = null, seed_ := -1) -> void:
 	if seed_ >= 0: _rng.seed = seed_
@@ -47,10 +47,7 @@ func rnd() -> float: return _rng.randf()
 func emit(k: String, d: Variant = null) -> void: ev.append([k, d])
 func stat(k: String, n := 1) -> void: S.st[k] = S.st.get(k, 0) + n; S.today[k] = S.today.get(k, 0) + n
 func dim() -> Vector2i: return Datos.size(S.exp)
-func ambience() -> int:
-	var a := 0
-	for f in S.furn: a += Datos.FURN[f.k].get("deco", 0)
-	return mini(60, a)
+func ambience() -> int: return amb
 func products() -> Array: return Datos.PROD.filter(func(p): return S.lic.has(p.lic))
 func upg(k: String) -> int: return S.upg.get(k, 0)
 func regs() -> Array: return S.furn.filter(func(f): return Datos.FURN[f.k].get("reg", false))
@@ -90,10 +87,11 @@ func region(i: int) -> int:
 	if S.dep and x < 0 and x > DEPX and z < 0 and z > -Datos.DEPO[S.dep - 1].d: return 2
 	return 0
 func layoutChanged() -> void:
-	R.resize(N); B.resize(N); B.fill(0); F = {}
+	R.resize(N); B.resize(N); B.fill(0); F = {}; obra += 1
 	for i in N: R[i] = region(i)
+	amb = 0
 	for f in S.furn:
-		f._stand = {}
+		f._stand = {}; amb = mini(60, amb + Datos.FURN[f.k].get("deco", 0))
 		for i in cells(f): B[i] = 1
 	NB.resize(N * 8); NB.fill(-1)
 	for i in N:
@@ -135,6 +133,7 @@ func flood(Q: PackedByteArray) -> PackedByteArray: # todo lo alcanzable a pie de
 	return o
 func field(t: int) -> PackedInt32Array: # distancias desde todas las celdas hasta t
 	if F.has(t): return F[t]
+	nuevos += 1
 	var f := PackedInt32Array(); f.resize(N); f.fill(LEJOS); f[t] = 0; var q := {0: [t]}; var d := 0; var top := 0
 	while d <= top:
 		if q.has(d):
@@ -151,28 +150,30 @@ func field(t: int) -> PackedInt32Array: # distancias desde todas las celdas hast
 					else: q[v] = [j]; top = maxi(top, v)
 			q.erase(d)
 		d += 1
-	if F.size() > 140: F.clear()
+	if F.size() > 400: F.clear()
 	F[t] = f; return f
 func go(a: Dictionary, x: float, z: float, sp: float, dt: float, tol := .06) -> bool: # avanza a hacia (x,z); true al llegar
 	var dx: float = x - a.x; var dz: float = z - a.z; var L := sqrt(dx * dx + dz * dz); a.mov = L > tol
 	if L < tol: return true
 	var i := cel(a.x, a.z); var t := cel(x, z)
 	if i != t and L > .75:
-		var f := field(t)
-		if f[i] == LEJOS:
-			var best := LEJOS
-			for e in DIRS:
-				var j: int = i + e[0] + e[1] * NX
-				if j >= 0 and j < N and f[j] < best: best = f[j]; dx = wx(j) - a.x; dz = wz(j) - a.z
-			if best == LEJOS: a.x = x; a.z = z; return true # encerrado por un mueble recién movido: aparece en destino
-		else:
-			var best: float = f[i]; var bj := i; var be := 1e9
-			for k in 8:
-				var j := NB[i * 8 + k]
-				if j < 0 or f[j] >= f[i]: continue
-				var v := f[j] + (5 if k < 4 else 7); var e := Vector2(wx(j) - x, wz(j) - z).length()
-				if v < best + .1 or (v == best and e < be): best = v; bj = j; be = e
-			dx = wx(bj) - a.x; dz = wz(bj) - a.z
+		if a.get("_gi") != i or a._gt != t or a._go != obra: # próxima celda: se recalcula solo al cambiar de celda, de destino o de muebles
+			if nuevos and not F.has(t): return false # un solo mapa de caminos nuevo por paso: así no se traba el cuadro
+			var f := field(t); var best: float = f[i]; var bj := i
+			if f[i] == LEJOS:
+				for e in DIRS:
+					var j: int = i + e[0] + e[1] * NX
+					if j >= 0 and j < N and f[j] < best: best = f[j]; bj = j
+				if best == LEJOS: a.x = x; a.z = z; return true # encerrado por un mueble recién movido: aparece en destino
+			else:
+				var be := 1e9
+				for k in 8:
+					var j := NB[i * 8 + k]
+					if j < 0 or f[j] >= f[i]: continue
+					var v := f[j] + (5 if k < 4 else 7); var e := Vector2(wx(j) - x, wz(j) - z).length()
+					if v < best + .1 or (v == best and e < be): best = v; bj = j; be = e
+			a._gi = i; a._gt = t; a._go = obra; a._gx = wx(bj); a._gz = wz(bj)
+		dx = a._gx - a.x; dz = a._gz - a.z
 	var l := maxf(sqrt(dx * dx + dz * dz), 1e-6); var s := minf(sp * dt, l); a.x += dx / l * s; a.z += dz / l * s; a.ang = atan2(dx, dz); return false
 func reach(x: float, z: float) -> bool: return RE[cel(x, z)] > 0
 func stand(f: Dictionary, k: int) -> Variant: # punto libre frente a un espacio
@@ -690,25 +691,28 @@ func release(s: Dictionary) -> void:
 		if f: f.erase("_man")
 		s.f = null
 func jobStock() -> Variant:
-	var best = null; var bs := .72; var taken := {}
+	var hay := {}; var puestos := {}; var taken := {}; var best = null; var bs := .72 # primero qué hay en cajas: evita recorrer góndolas de más
+	for b in S.boxes:
+		if (b.at == "r" or b.at == "f") and not hay.has(b.p): hay[b.p] = b
+	if hay.is_empty(): return null
 	for s in S.staff:
 		if s.get("_job"): taken["%d:%d" % [s._job.f.id, s._job.k]] = 1
 	for f in S.furn:
-		for k in f.get("slots", []).size():
-			var s: Dictionary = f.slots[k]
-			if s.p == "" or taken.has("%d:%d" % [f.id, k]): continue
-			var q: float = s.n / float(cap(f, k, Datos.BY[s.p]))
-			if q >= bs or stand(f, k) == null: continue
-			for b in S.boxes:
-				if b.p == s.p and (b.at == "r" or b.at == "f"): bs = q; best = {"f": f, "k": k, "b": b, "st": "box", "store": false}; break
+		var q: Array = f.get("slots", [])
+		for k in q.size():
+			var s: Dictionary = q[k]
+			if s.p == "": continue
+			puestos[s.p] = 1
+			if not hay.has(s.p) or s.n / float(cap(f, k, Datos.BY[s.p])) >= bs or taken.has("%d:%d" % [f.id, k]) or stand(f, k) == null: continue
+			bs = s.n / float(cap(f, k, Datos.BY[s.p])); best = {"f": f, "k": k, "b": hay[s.p], "st": "box", "store": false}
 	if best: return best
-	for b in S.boxes: # si no falta nada: asignar productos sin lugar a espacios vacíos
-		if (b.at != "r" and b.at != "f") or S.furn.any(func(f): return f.get("slots", []).any(func(s): return s.p == b.p)): continue
+	for id in hay: # si no falta nada: asignar productos sin lugar a espacios vacíos
+		if puestos.has(id): continue
 		for f in S.furn:
-			if Datos.FURN[f.k].get("keep", "") != Datos.BY[b.p].keep: continue
+			if Datos.FURN[f.k].get("keep", "") != Datos.BY[id].keep: continue
 			for k in f.slots.size():
 				var s: Dictionary = f.slots[k]
-				if (s.p == "" or (not s.n and not boxedOf(s.p))) and not taken.has("%d:%d" % [f.id, k]) and stand(f, k) != null: return {"f": f, "k": k, "b": b, "st": "box", "store": false}
+				if (s.p == "" or (not s.n and not boxedOf(s.p))) and not taken.has("%d:%d" % [f.id, k]) and stand(f, k) != null: return {"f": f, "k": k, "b": hay[id], "st": "box", "store": false}
 	return null
 func near(x: float, z: float) -> Vector2:
 	for o in [[0, 0], [0, .5], [0, -.5], [.5, 0], [-.5, 0], [0, 1]]:
@@ -834,6 +838,7 @@ func autoOrder(days := 1.4) -> bool:
 
 # ---------- paso ----------
 func tick(dt: float) -> void:
+	nuevos = 0
 	for t in S.truck.duplicate():
 		t.t -= dt
 		if t.t <= 0:
@@ -854,13 +859,15 @@ func tick(dt: float) -> void:
 	for r in regs():
 		if auto(r): autoCash(r, dt, 1.9 * (1 - .07 * upg("lector")))
 	if S.phase == "open": happy((52 - S.rep) * dt * .0004 - S.dirt.size() * dt * .0012)
-	for i in cust.size():
-		var a: Dictionary = cust[i]
-		if a.st == "pay" or a.st == "pick": continue
-		for j in range(i + 1, cust.size()):
-			var b: Dictionary = cust[j]; var x: float = a.x - b.x; var z: float = a.z - b.z; var d := x * x + z * z
-			if d > .16 or d < 1e-6 or b.st == "pay" or b.st == "pick": continue
-			var l := sqrt(d); var k := (.4 - l) * .5 * minf(1, dt * 6) / l; _corre(a, x * k, z * k); _corre(b, -x * k, -z * k)
+	var n := cust.size(); var X := PackedFloat32Array(); var Z := PackedFloat32Array(); X.resize(n); Z.resize(n)
+	for i in n: X[i] = cust[i].x; Z[i] = cust[i].z
+	for i in n: # que no se encimen
+		for j in range(i + 1, n):
+			var x := X[i] - X[j]
+			if x > .4 or x < -.4: continue
+			var z := Z[i] - Z[j]; var d := x * x + z * z
+			if d > .16 or d < 1e-6 or cust[i].st in ["pay", "pick"] or cust[j].st in ["pay", "pick"]: continue
+			var l := sqrt(d); var k := (.4 - l) * .5 * minf(1, dt * 6) / l; _corre(cust[i], x * k, z * k); _corre(cust[j], -x * k, -z * k)
 func _corre(o: Dictionary, dx: float, dz: float) -> void:
 	var a := cel(o.x, o.z); var b := cel(o.x + dx, o.z + dz)
 	if a == b or link(a, b): o.x += dx; o.z += dz

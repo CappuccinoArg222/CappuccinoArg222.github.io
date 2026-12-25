@@ -2,8 +2,8 @@ extends RefCounted
 ## Personas, robots, saqueadores y bichos. Port de super/src/gente.js: acá se calculan las articulaciones y la placa mueve los vértices.
 const Lote := preload("res://src/lote.gd")
 const FILAS := 80; const ART := 16
-class Cuerpo: # estado visual de una persona
-	var fila := 0; var px := 0.0; var pz := 0.0; var v := 0.0; var a := 0.0; var l := 0.0; var f := 0.0; var s := 0.0; var h := 1.72; var sig := -1; var partes := []; var visto := 0
+class Cuerpo: # estado visual de una persona; x, z siguen a la simulación con suavidad
+	var x := 0.0; var z := 0.0; var fila := 0; var px := 0.0; var pz := 0.0; var v := 0.0; var a := 0.0; var l := 0.0; var f := 0.0; var s := 0.0; var h := 1.72; var sig := -1; var partes := []; var visto := 0
 var lotes := {}; var sombra: Lote; var H := PackedVector4Array(); var img: Image; var tex: ImageTexture; var libres := []; var firma := -1; var cuadro := 0; var t := 0.0; var activos := {}
 var SK; var HA; var SH; var PA; var ME; var RD; var RC := {}; const W := Color(1, 1, 1)
 
@@ -40,9 +40,9 @@ func _uno(c: Dictionary, role: String, dt: float, ojo: Vector3, mira: Vector3, l
 	var g: Cuerpo = c.get("_g")
 	if g == null or activos.get(g.fila) != g:
 		if libres.is_empty(): return fir
-		g = Cuerpo.new(); g.fila = libres.pop_back(); g.px = c.x; g.pz = c.z; g.a = c.ang; g.f = rnd(c.seed) * 6; c._g = g; activos[g.fila] = g
-	g.visto = cuadro; var bicho: bool = c.get("kind", "") == "bug"; var jefe: bool = c.get("kind", "") == "boss"; var dx: float = c.x - ojo.x; var dz: float = c.z - ojo.z; var D := sqrt(dx * dx + dz * dz)
-	var sw := .6 if bicho else (1.2 if jefe else .8); sombra.push(Transform3D(Basis.from_scale(Vector3(sw, 1, sw)), Vector3(c.x, .012, c.z)))
+		g = Cuerpo.new(); g.fila = libres.pop_back(); g.x = c.x; g.z = c.z; g.px = c.x; g.pz = c.z; g.a = c.ang; g.f = rnd(c.seed) * 6; c._g = g; activos[g.fila] = g
+	var sua := minf(1, dt * 20) if absf(c.x - g.x) + absf(c.z - g.z) < 1 else 1.0; g.x += (c.x - g.x) * sua; g.z += (c.z - g.z) * sua; g.visto = cuadro; var bicho: bool = c.get("kind", "") == "bug"; var jefe: bool = c.get("kind", "") == "boss"; var dx := g.x - ojo.x; var dz := g.z - ojo.z; var D := sqrt(dx * dx + dz * dz)
+	var sw := .6 if bicho else (1.2 if jefe else .8); sombra.push(Transform3D(Basis.from_scale(Vector3(sw, 1, sw)), Vector3(g.x, .012, g.z)))
 	var atras := D > 1.6 and dx * mira.x + dz * mira.z < -.25 * D # detrás del jugador no se anima ni se dibuja
 	if D > 26 or atras: return fir * 31 + 7
 	if D < 9 or (cuadro + g.fila) % 2 == 0:
@@ -55,14 +55,14 @@ func _partes(g: Cuerpo, sig: int, l: Array) -> void: # l: [pieza, articulación,
 
 func _persona(c: Dictionary, g: Cuerpo, role: String, dt: float, ojo: Vector3, D: float) -> void:
 	var s: int = c.seed; var st: String = c.get("st", ""); var foe: bool = c.has("kind"); var boss: bool = foe and c.kind == "boss"; var bot := not foe and s % 11 == 0; var h := 1.32 if boss else (1.03 if foe else .94 + rnd(s) * .12)
-	var v := Vector2(c.x - g.px, c.z - g.pz).length() / maxf(dt, .001); g.px = c.x; g.pz = c.z; g.v = lerpf(g.v, minf(v, 3), 1 - exp(-dt * 10)); g.a = lerp_angle(g.a, c.ang, 1 - exp(-dt * 9)); g.h = 1.72 * h
+	var v := Vector2(g.x - g.px, g.z - g.pz).length() / maxf(dt, .001); g.px = g.x; g.pz = g.z; g.v = lerpf(g.v, minf(v, 3), 1 - exp(-dt * 10)); g.a = lerp_angle(g.a, c.ang, 1 - exp(-dt * 9)); g.h = 1.72 * h
 	var w := minf(1, g.v / 1.1); var run := clampf((g.v - 1.5) / .8, 0, 1); g.f += g.v * dt * (4.3 - run) / h; var dn := minf(1, (1.6 - c.t) * 2.6) if foe and st == "down" else 0.0
 	g.s = lerpf(g.s, 1.0 if c.get("fear", false) else 0.0, 1 - exp(-dt * 7)); var sc := g.s; var hurt: float = maxf(0, c.get("hurt", 0.0)) * 2; var sn := sin(g.f); var cs := cos(g.f); var br := sin(t * 1.6 + s)
-	var root := Transform3D(Basis(Vector3.UP, g.a) * Basis.from_scale(Vector3(h * (1 + (rnd(s + 2) - .5) * .14), h, h)), Vector3(c.x, 0, c.z))
+	var root := Transform3D(Basis(Vector3.UP, g.a) * Basis.from_scale(Vector3(h * (1 + (rnd(s + 2) - .5) * .14), h, h)), Vector3(g.x, 0, g.z))
 	if dn: root = root * Transform3D(Basis(Vector3.RIGHT, -dn * dn * 1.5), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -dn * .1))
 	var look := sin(t * .55 + s) * .35 * (1 - w)
 	if D < 2.8 and not foe:
-		var d := wrapf(atan2(ojo.x - c.x, ojo.z - c.z) - g.a, -PI, PI)
+		var d := wrapf(atan2(ojo.x - g.x, ojo.z - g.z) - g.a, -PI, PI)
 		if absf(d) < 1.5: look = d * .85
 	g.l = lerpf(g.l, look, 1 - exp(-dt * 5)); var o := g.fila * ART * 3; var carga: bool = c.get("_b") != null; var bolsa: bool = c.get("bag", false); var canasta: bool = c.has("cart") and st != "out" and st != "pay"; var trabaja: bool = c.get("work", false); var cerca := D < 9
 	var sig := (1 if bolsa else 0) | (2 if canasta else 0) | (4 if cerca else 0) | (s % 97) << 4
@@ -134,7 +134,7 @@ func _persona(c: Dictionary, g: Cuerpo, role: String, dt: float, ojo: Vector3, D
 	_partes(g, sig, l)
 
 func _bicho(c: Dictionary, g: Cuerpo, dt: float) -> void:
-	g.a = lerp_angle(g.a, c.ang, 1 - exp(-dt * 12)); var dn: bool = c.st == "down"; var o := g.fila * ART * 3; var root := Transform3D(Basis(Vector3.UP, g.a), Vector3(c.x, .02 if dn else absf(sin(t * 22 + c.seed)) * .012, c.z))
+	g.a = lerp_angle(g.a, c.ang, 1 - exp(-dt * 12)); var dn: bool = c.st == "down"; var o := g.fila * ART * 3; var root := Transform3D(Basis(Vector3.UP, g.a), Vector3(g.x, .02 if dn else absf(sin(t * 22 + c.seed)) * .012, g.z))
 	if dn: root.basis = root.basis * Basis.from_scale(Vector3(1.25, .22, 1.25))
 	pon(o, root)
 	for i in 6: var e := 1 if i % 2 else -1; pon(o + 3 + i * 3, J(root, e * .11, .1, .13 - (i / 2) * .14, 0, (PI if e < 0 else 0.0) + (0.0 if dn else sin(t * 26 + i * 2.2) * .35), 0))

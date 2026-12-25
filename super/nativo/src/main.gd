@@ -15,7 +15,7 @@ const COL := {"ui": "#ffe2a0", "floor": "#a8d84a", "thief": "#ff5a4a", "foe": "#
 var opt := {"move": "smooth", "turn": 30, "vig": 1, "post": "auto", "nav": 1, "zurdo": 0, "dir": "mano", "vel": 1.0, "foes": 1, "fast": 0, "music": .4, "sfx": .8}
 var sim: Sim; var mundo := Mundo.new(); var snd := Sonido.new(); var rig := XROrigin3D.new(); var cam := XRCamera3D.new(); var P := []; var tableta := Tableta.new(); var cajero := Cajero.new(); var tabP := Panel_.new(); var regP := Panel_.new(); var barP := Panel_.new(); var watP := Panel_.new(); var paneles := []; var etiquetas: SubViewport; var guantes: Lote
 var jugando := false; var editar := false; var fantasma = null; var fantasmaM := MeshInstance3D.new(); var ultimo; var cabeza := Vector3(4, 1.65, 2.2); var mira := Vector3.FORWARD; var ojos := 1.65; var calib := 9.0; var clave := ""; var sucio := 2; var precios := true; var itemT := 0.0; var ultCab := Vector3.INF; var ultMira := Vector3.ZERO; var reloj_p = null
-var cool := 0.0; var vigA := 0.0; var vineta: MeshInstance3D; var girado := false; var pasoD := 0.0; var avisos := []; var avisoT := 0.0; var aviso := Label3D.new(); var tipT := 3.0; var flot := []; var guardaT := 0.0; var t := 0.0; var best := {}; var _o := Vector3.ZERO; var _d := Vector3.ZERO
+var cool := 0.0; var vigA := 0.0; var vineta: MeshInstance3D; var girado := false; var pasoD := 0.0; var avisos := []; var avisoT := 0.0; var aviso := Label3D.new(); var tipT := 3.0; var flot := []; var guardaT := 0.0; var t := 0.0; var pendiente := 0.0; var par := false; var best := {}; var _o := Vector3.ZERO; var _d := Vector3.ZERO
 var cartel := Label3D.new(); var telon: MeshInstance3D; var probando := false
 
 # ---------- arranque ----------
@@ -509,7 +509,9 @@ func _process(dt_: float) -> void:
 	if not opt.foes: sim.foes = []; sim.raid = null; sim.S.raidAt = 0
 	_caja_cercana(); _barra_lugar(dt); _reloj_lugar()
 	for q in paneles: q.cuadrar(dt, 1.0 if q == watP else .5); q.quiere = null
-	sim.tick(dt); _novedades(); snd.ambiente(mundo.tormenta, sim.raid != null, cabeza.z > 0, t, dt)
+	pendiente += dt; par = not par
+	if par: sim.tick(pendiente); pendiente = 0 # la simulación va a media velocidad de cuadro; las personas se suavizan al dibujar
+	_novedades(); snd.ambiente(mundo.tormenta, sim.raid != null, cabeza.z > 0, t, dt)
 	for p in P: _puntero(p, dt)
 	for q in paneles: q.s.hover(q.quiere)
 	if clave != _clave(): clave = _clave(); mundo.construir(sim); mundo.acomodar(sim); sucio = 2
@@ -517,7 +519,7 @@ func _process(dt_: float) -> void:
 	if precios: precios = false; etiquetas.get_child(0).queue_redraw(); etiquetas.render_target_update_mode = SubViewport.UPDATE_ONCE
 	itemT -= dt
 	if ultMira.dot(mira) < .86 or ultCab.distance_to(cabeza) > .8: sucio = maxi(sucio, 1)
-	if sucio == 2 or (sucio and itemT <= 0): sucio = 0; itemT = .2; ultCab = cabeza; ultMira = mira; mundo.productos(sim, cabeza, mira)
+	if not par and (sucio == 2 or (sucio and itemT <= 0)): sucio = 0; itemT = .2; ultCab = cabeza; ultMira = mira; mundo.productos(sim, cabeza, mira)
 	mundo.cuadrar(sim, dt, cabeza, mira, _en_manos); _guantes(); _carteles(dt)
 func _caja_cercana() -> void: # la pantalla aparece al pararse detrás de una caja
 	var yo = null

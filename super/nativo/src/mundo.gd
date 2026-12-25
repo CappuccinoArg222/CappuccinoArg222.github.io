@@ -176,12 +176,12 @@ func cuadrar(sim: Sim, dt: float, ojo: Vector3, mira: Vector3, manos: Callable) 
 		var e: float = f.t * f.t * (3 - 2 * f.t); var p: Dictionary = f.p; var o: Vector3 = f.a.lerp(f.b, e); dyn[p.shape].push(pos(o.x, o.y + sin(e * PI) * .13, o.z, f.r + e * 3, p.w * f.s, p.h * f.s, p.d * f.s), 1, 1, 1, p.i)
 	manos.call(dyn)
 	for s in S.staff:
-		if s.get("_b"): var a: float = s._g.a if s.has("_g") else 0.0; caja(dyn, s._b, pos(s.x + sin(a) * .36, .95, s.z + cos(a) * .36, a, .52, .32, .4), true)
+		if s.get("_b") and s.has("_g"): var a: float = s._g.a; caja(dyn, s._b, pos(s._g.x + sin(a) * .36, .95, s._g.z + cos(a) * .36, a, .52, .32, .4), true)
 	for k in dyn: dyn[k].end()
 	gente.cuadrar(sim, dt, ojo, mira); var gi := 0
 	for c in sim.cust:
 		if c.say and gi < 9 and Vector2(c.x - ojo.x, c.z - ojo.z).length() < 11:
-			var g: Label3D = globos[gi]; gi += 1; g.text = c.say; g.position = Vector3(c.x, (c._g.h if c.has("_g") else 1.7) + .22, c.z); g.outline_modulate = Color("#8f3320") if ["caro", "No hay", "voy", "demora"].any(func(w): return w in c.say) else Color("#2b2a22"); g.modulate.a = minf(1, c.sayT * 2); g.visible = true
+			var g: Label3D = globos[gi]; gi += 1; g.text = c.say; g.position = Vector3(c._g.x, c._g.h + .22, c._g.z) if c.has("_g") else Vector3(c.x, 1.9, c.z); g.outline_modulate = Color("#8f3320") if ["caro", "No hay", "voy", "demora"].any(func(w): return w in c.say) else Color("#2b2a22"); g.modulate.a = minf(1, c.sayT * 2); g.visible = true
 	while gi < 9: globos[gi].visible = false; gi += 1
 	suciedad.begin()
 	for d in S.dirt: var s: float = .35 + d.s * .5; suciedad.push(pos(d.x, .008, d.z, d.id, s, 1, s))
