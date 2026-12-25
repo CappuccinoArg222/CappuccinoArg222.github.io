@@ -15,9 +15,10 @@ def pesos(P, parte): # dos huesos por punto y cuánto pesa el segundo
         baja = ~esbrazo & (P[:, 1] < 1.05); a = np.where(baja, 0, a); b = np.where(baja, 6, b); w = np.where(baja, sm(.87, 1.02, P[:, 1]), w)
         if parte == 'mano': a = br; b = br + 2; w[:] = 1
     return np.stack([a + 16 * b, w], 1)
+M.CAL = .6
 class Cuerpo(M):
     def parte(s, f, color, mat, region, huesos, lo, hi, paso, tris): # region: 0 piel 1 ropa 2 pantalón 3 botas 4 pelo 7 color propio
-        p, n, i = superficie(f, lo, hi, paso * (1.8 if s.lejos else 1), tris // 7 if s.lejos else tris, s.lejos); return s.pon(p, n, i, color, region * 16 + MAT[mat], uv=pesos(p, huesos))
+        p, n, i = superficie(f, lo, hi, paso * (1.8 if s.lejos else 1), tris // 6 if s.lejos else int(tris * (.85 if huesos == 'cabeza' else .58)), s.lejos); return s.pon(p, n, i, color, region * 16 + MAT[mat], uv=pesos(p, huesos))
     def pega(s, region, huesos, fn): # piezas duras sobre la ropa
         m = M(s.lejos); fn(m)
         if m.n: P, N, C, K, U, I = m.junta(); s.pon(P, N, I, C, region * 16 + K, uv=pesos(P, huesos))

@@ -13,7 +13,9 @@ func _initialize() -> void:
 	g = load("res://src/main.gd").new(); g.probando = true; root.add_child(g); g.cam.position = Vector3(0, 1.65, 0); jugar()
 func cuadros(n: int) -> void:
 	for i in n: await process_frame
-func seg(s: float) -> void: await create_timer(s).timeout
+func seg(s: float) -> void: # tiempo del juego, no del reloj: en equipos lentos cada cuadro avanza como mucho una décima
+	var h: float = g.t + s
+	while g.t < h: await process_frame
 func foto(n: String) -> void:
 	if fotos: await cuadros(2); await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s.png" % [fotos, n])
 func mirar(p: Vector3, a: Vector3) -> void: # mueve la cabeza a un punto del mundo mirando a otro

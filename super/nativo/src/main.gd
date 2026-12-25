@@ -408,7 +408,8 @@ func _navegar(dt: float) -> bool:
 		var d: Vector3 = rig.to_local(p.ancla()) - n.a; d.y = 0; var L := d.length()
 		if not n.on:
 			if L < .035: continue
-			n.on = true; n.f = mira.rotated(Vector3.UP, -rig.rotation.y); n.r = Vector3(-n.f.z, 0, n.f.x); n.walk = p.lado == ("right" if opt.zurdo else "left"); n.eje = "walk" if n.walk or absf(d.dot(n.f)) > absf(d.dot(n.r)) else "turn"; n.q = rig.to_local(p.pos) - n.a - d; snd.suena("click")
+			n.on = true; n.f = mira.rotated(Vector3.UP, -rig.rotation.y); n.r = Vector3(-n.f.z, 0, n.f.x); n.walk = p.lado == ("right" if opt.zurdo else "left") and not acc.peligro(); # de viaje la otra mano dispara: esta camina o gira
+			 n.eje = "walk" if n.walk or absf(d.dot(n.f)) > absf(d.dot(n.r)) else "turn"; n.q = rig.to_local(p.pos) - n.a - d; snd.suena("click")
 		var O := rig.to_global(n.a + n.q); p.joy.visible = true; p.joy.get_child(0).global_position = O; var w: Vector3; var hasta: float
 		if n.eje == "walk":
 			if not n.walk: d = n.f * d.dot(n.f)
@@ -585,8 +586,8 @@ func _cursor(p, T: Dictionary) -> void:
 	if p.linea.visible: var L := clampf(T.t if hay else 1.2, .05, 6); var y := Vector3.UP if absf(p.d.y) < .99 else Vector3.RIGHT; var x: Vector3 = y.cross(p.d).normalized(); p.linea.global_transform = Transform3D(Basis(x, p.d * L, x.cross(p.d)), p.o + p.d * L / 2); Puntero.pinta(p.linea, Color(c, .5))
 	p.punto.visible = hay and T.t > 0
 	if p.punto.visible: p.punto.position = T.p; p.punto.scale = Vector3.ONE * (.0035 + T.t * .0028); Puntero.pinta(p.punto, c)
-	p.marca.visible = T.has("box")
-	if T.has("box"): var b: AABB = T.box.grow(.006); p.marca.position = b.get_center(); p.marca.scale = b.size; var mal: bool = T.k == "slot" and p.hold and sim.fits(T.f, T.i, p.hold.box.p if p.hold.has("box") else p.hold.p) != ""; Puntero.pinta(p.marca, Color(Color("#ff6a5a") if mal else c, .2))
+	p.marca.visible = T.has("box") and not (T.k in ["foe", "npc", "mascota", "thief"])
+	if p.marca.visible: var b: AABB = T.box.grow(.006); p.marca.position = b.get_center(); p.marca.scale = b.size; var mal: bool = T.k == "slot" and p.hold and sim.fits(T.f, T.i, p.hold.box.p if p.hold.has("box") else p.hold.p) != ""; Puntero.pinta(p.marca, Color(Color("#ff6a5a") if mal else c, .2))
 	var caja: bool = p.hold != null and p.hold.has("box") and T.k == "floor" and cerca_de(T); p.aro.visible = T.k == "floor" and not fantasma and not (p.nav and p.nav.on) and not armado(p) and (puede_saltar(p) or caja)
 	if p.aro.visible: p.aro.position = Vector3(T.x, .02, T.z); var ok: bool = sim.walk(T.x, T.z) if caja and not acc.sitio else libre_en(T); Puntero.pinta(p.aro, Color(("#ffe08a" if caja else "#4fe08a") if ok else "#ff6a5a", .85))
 	var x := "" if T.k in ["", "ui"] else describe(p, T); p.lab.visible = x != ""

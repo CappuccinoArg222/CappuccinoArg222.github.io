@@ -13,6 +13,7 @@ def rot(rx=0, ry=0, rz=0): # mismo orden que three.js y Godot: X·Y·Z
 
 class M:
     """Junta piezas. lejos=True arma la misma cosa con muchos menos polígonos."""
+    CAL = 1.  # cuántos triángulos usa de cerca
     def __init__(s, lejos=False): s.P, s.N, s.C, s.K, s.U, s.I, s.n, s.lejos = [], [], [], [], [], [], 0, lejos
     def pon(s, p, n, i, color, mat='metal', x=0, y=0, z=0, rx=0, ry=0, rz=0, sx=1, sy=1, sz=1, uv=None, tono=None):
         R = rot(rx, ry, rz); e = np.array([sx, sy, sz]); q = p * e @ R.T + [x, y, z]; m = n / e @ R.T; m /= np.linalg.norm(m, axis=1, keepdims=True) + 1e-9
@@ -58,7 +59,7 @@ class M:
     def chapa(s, color, w, h, ondas=8, amp=.012, mat='metal', **k): # chapa ondulada, de frente a +z
         n = ondas * (2 if s.lejos else 8); x = np.linspace(-w / 2, w / 2, n + 1); f = x / w * ondas * 2 * np.pi; z = np.sin(f) * amp; dz = np.cos(f) * amp * ondas * 2 * np.pi / w; m = max(1, 1 if s.lejos else int(h / .3)); y = np.linspace(-h / 2, h / 2, m + 1); X, Y = np.meshgrid(x, y); P = np.stack([X, Y, np.broadcast_to(z, X.shape)], -1).reshape(-1, 3); N = np.stack([np.broadcast_to(-dz, X.shape), X * 0, X * 0 + 1], -1).reshape(-1, 3); N /= np.linalg.norm(N, axis=1, keepdims=True); k0 = (np.arange(m)[:, None] * (n + 1) + np.arange(n)).ravel(); t = n + 1; I = np.stack([k0, k0 + 1, k0 + t + 1, k0, k0 + t + 1, k0 + t], 1).reshape(-1, 3); s.pon(P, N, I, color, mat, **k); return s.pon(P - [0, 0, .003], -N, I[:, ::-1], color, mat, **k)
     def sdf(s, f, color, mat, lo, hi, paso, tris, **k): # volumen suave: superficie de f=0, simplificada y con normales exactas
-        p, n, i = superficie(f, lo, hi, paso * (1.7 if s.lejos else 1), tris // 5 if s.lejos else tris, s.lejos); return s.pon(p, n, i, color, mat, **k)
+        p, n, i = superficie(f, lo, hi, paso * ((1.05 if s.CAL < 1 else 1.7) if s.lejos else 1), tris // (4 if s.CAL < 1 else 8) if s.lejos else int(tris * s.CAL), s.lejos); return s.pon(p, n, i, color, mat, **k)
     def junta(s): return [np.concatenate(a) for a in (s.P, s.N, s.C, s.K, s.U, s.I)]
 
 def grad(f, p, e=.002): return np.stack([f(p + d) - f(p - d) for d in np.eye(3) * e], 1) / (2 * e)

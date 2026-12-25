@@ -8,7 +8,7 @@ const TOCON := [1.15, 1.1, 1.1, 1.65, 1.65, .9, .9, 1.2, 1.2]
 class Cuerpo: # estado visual de una persona; x, z siguen a la simulación con suavidad
 	var x := 0.0; var z := 0.0; var fila := 0; var px := 0.0; var pz := 0.0; var v := 0.0; var a := 0.0; var l := 0.0; var f := 0.0; var s := 0.0; var h := 1.72; var sig := -1; var partes := []; var visto := 0; var cut := 0; var sg := 0.0; var M := {}; var lado := 1.0; var ar := 0.0
 var lotes := {}; var sombra: Lote; var H := PackedVector4Array(); var img: Image; var tex: ImageTexture; var libres := []; var firma := -1; var cuadro := 0; var t := 0.0; var activos := {}; var sueltos := []; var tocones: Lote; var sangra := Callable(); var gore := true
-var SK; var HA; var SH; var PA; var ME; var BO; var RC := {}; const W := Color(1, 1, 1)
+var SK; var HA; var SH; var PA; var ME; var BO; var RC := {}; const W := Color(1, 1, 1); const ADORNOS := ["acc.canasto", "acc.hombrera", "acc.mochila", "acc.antiparras", "acc.puas"] # de lejos no se notan
 
 static func rnd(s: float) -> float: var x := sin(s * 127.1) * 43758.5453; return x - floorf(x)
 static func cols(l: Array) -> Array: return l.map(func(h): return Color(h).srgb_to_linear())
@@ -52,12 +52,13 @@ func _uno(c: Dictionary, role: String, dt: float, ojo: Vector3, mira: Vector3, l
 		g = Cuerpo.new(); g.fila = libres.pop_back(); g.x = c.x; g.z = c.z; g.px = c.x; g.pz = c.z; g.a = c.ang; g.f = rnd(c.seed) * 6; g.lado = 1.0 if int(c.seed) % 2 else -1.0; c._g = g; activos[g.fila] = g
 	var kind: String = c.get("kind", ""); var bicho := kind == "bug"; var suave := minf(1, dt * 20) if absf(c.x - g.x) + absf(c.z - g.z) < 1 else 1.0; g.x += (c.x - g.x) * suave; g.z += (c.z - g.z) * suave; g.visto = cuadro; var dx := g.x - ojo.x; var dz := g.z - ojo.z; var D := sqrt(dx * dx + dz * dz); var y0: float = c.get("y", 0.0)
 	var sw := .6 if bicho or kind == "mascota" else (1.2 if kind == "boss" else .8); sombra.push(Transform3D(Basis.from_scale(Vector3(sw, 1, sw)), Vector3(g.x, y0 + .012, g.z)))
-	var atras := D > 1.6 and dx * mira.x + dz * mira.z < -.25 * D # detrás del jugador no se anima ni se dibuja
+	var atras := D > 1.6 and dx * mira.x + dz * mira.z < .12 * D # detrás del jugador no se anima ni se dibuja
 	if D > 26 or atras: return fir * 31 + 7
-	if D < 9 or (cuadro + g.fila) % 2 == 0:
+	var cada := 1 if D < 5 else (2 if D < 10 else 3) # lejos se anima menos veces por segundo
+	if (cuadro + g.fila) % cada == 0:
 		if bicho: _bicho(c, g, dt, D)
 		elif kind == "mascota": _mascota(c, g, dt, ojo, D)
-		else: _persona(c, g, role, dt if D < 9 else dt * 2, ojo, D)
+		else: _persona(c, g, role, dt * cada, ojo, D)
 	lista.append(g); return fir * 31 + g.fila * 4096 + g.sig
 
 func _partes(g: Cuerpo, sig: int, l: Array, lejos: bool) -> void: # l: [malla, articulación, color]
@@ -104,7 +105,7 @@ func aspecto(c: Dictionary, role: String) -> Dictionary:
 		_: l.append([pelo, 7, A.pelo])
 	if gg % 7 > 1 and s % 2: l.append(["acc.bufanda", 8, SH[(s >> 12) % 10]])
 	if gg % 3 == 0: l.append(["acc.mochila", 6, W])
-	if gg % 5 == 2: l.append_array([["acc.hombrera", 9, Color(.45, .33, .22), 1], ["acc.hombrera", 10, Color(.45, .33, .22)]])
+	if gg % 5 == 2: l.append_array([["acc.hombrera", 9, Color(.17, .11, .07), 1], ["acc.hombrera", 10, Color(.17, .11, .07)]])
 	return A
 
 func _persona(c: Dictionary, g: Cuerpo, role: String, dt: float, ojo: Vector3, D: float) -> void:
@@ -120,8 +121,8 @@ func _persona(c: Dictionary, g: Cuerpo, role: String, dt: float, ojo: Vector3, D
 	if D < 3.4 and not caido:
 		var d := wrapf(atan2(ojo.x - g.x, ojo.z - g.z) - g.a, -PI, PI)
 		if absf(d) < 1.6: look = clampf(d * .8, -1.1, 1.1); gx = clampf((d - g.l) * 1.6, -1, 1)
-	g.l = lerpf(g.l, look, 1 - exp(-dt * 5)); var o := g.fila * COLS; var carga: bool = c.get("_b") != null; var bolsa: bool = c.get("bag", false); var canasta: bool = c.has("cart") and st != "out" and st != "pay" and not c.has("look"); var trabaja: bool = c.get("work", false); var lejos := D > 4.2; var M := g.M
-	var sig := (1 if bolsa else 0) | (2 if canasta else 0) | (4 if lejos else 0) | (8 if gore else 0) | (s % 97) << 4 | cut << 12
+	g.l = lerpf(g.l, look, 1 - exp(-dt * 5)); var o := g.fila * COLS; var carga: bool = c.get("_b") != null; var bolsa: bool = c.get("bag", false); var canasta: bool = c.has("cart") and st != "out" and st != "pay" and not c.has("look"); var trabaja: bool = c.get("work", false); var lejos := D > 3.4; var M := g.M
+	var sig := (1 if bolsa else 0) | (2 if canasta else 0) | (4 if lejos else 0) | (8 if gore else 0) | (1 << 24 if D > 7.5 else 0) | (s % 97) << 4 | cut << 12
 	if bot:
 		var k := J(root, 0, sin(t * 3 + s) * .008, 0, w * .06); var b := J(k, 0, .52, 0, w * .05, sn * .05 * w); pon(o, k); pon(o + 18, b); pon(o + 21, J(b, 0, .55, 0, 0, g.l * 1.2 + (sin(t * .9 + s) * .3 if w < .1 else 0.0)))
 		for i in [-1, 1]:
@@ -177,6 +178,7 @@ func _persona(c: Dictionary, g: Cuerpo, role: String, dt: float, ojo: Vector3, D
 		if bk: l.append(["acc.canasto", 13, W])
 		if bolsa: l.append(["acc.bolsa", 13, W])
 		if c.has("lleva"): l.append(["acc." + c.lleva, 12, W])
+		if D > 7.5: l = l.filter(func(e): return not e[0] in ADORNOS)
 		_partes(g, sig, l, lejos); color(o, 0, A.piel); color(o, 1, A.ropa); color(o, 2, A.pan); color(o, 3, A.bota); color(o, 6, A.pelo); g.set_meta("barba", A.barba); g.set_meta("ojos", A.ojos); g.set_meta("espejo", l.any(func(e): return e.size() > 3))
 	for i in 15:
 		if M.has(i): pon(o + i * 3, M[i])

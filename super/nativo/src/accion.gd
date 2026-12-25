@@ -245,7 +245,7 @@ func _panel() -> void:
 		var v: Dictionary = c.v
 		if v.np != "fin" and Vector2(v.x - g.cabeza.x, v.z - g.cabeza.z).length() > 4.2: pa.despues(); return
 		if not is_same(ult, v) or not dlg.on:
-			var h: Vector3 = g.cabeza; var d: Vector3 = Vector3(v.x - h.x, 0, v.z - h.z).normalized() if v.np != "fin" else g.mira; var r := d.cross(Vector3.UP); dlg.position = h + d * .82 + r * (.34 if v.np != "fin" else 0.0) + Vector3(0, -.1, 0); var a := h - dlg.position; dlg.rotation = Vector3(-.06, atan2(a.x, a.z), 0); ult = v
+			var h: Vector3 = g.cabeza; var d: Vector3 = Vector3(v.x - h.x, 0, v.z - h.z).normalized() if v.np != "fin" else g.mira; var r := d.cross(Vector3.UP); dlg.position = h + d * .82 + r * (.44 if v.np != "fin" else 0.0) + Vector3(0, -.1, 0); var a := h - dlg.position; dlg.rotation = Vector3(-.06, atan2(a.x, a.z), 0); ult = v
 	if dlg.on != on: dlg.on = on; dlg.s.sucia = true
 func _dialogo(s) -> void:
 	var c = pa.charla

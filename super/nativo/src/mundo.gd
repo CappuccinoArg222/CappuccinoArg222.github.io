@@ -7,7 +7,7 @@ const Gente := preload("res://src/gente.gd")
 const HI := 3.2
 var mallas := {}; var tex := {}; var mats := {}; var t := 0.0; var gente: Gente; var cerca := {}; var lejos := {}; var dyn := {}; var muebles := {}; var vidrios := {}
 var tags: Lote; var suciedad: Lote; var contacto: Lote; var lamp: Lote; var foco: Lote; var torreta: Lote; var rayoL: Lote; var chispaL: Lote; var cuervo: Lote; var mula: Lote; var pata: Lote
-var cascara: Node3D; var pisoM: MeshInstance3D; var puertas := []; var abierto := []; var camion: MeshInstance3D; var nave: Node3D; var haz: Node3D; var ventilador: MeshInstance3D; var neon: ShaderMaterial; var hojas := []; var globos := []; var cos_ := {}; var sangreL: Lote; var gotaL: Lote; var fuegoL: Lote; var manchas := []; var gotas := []; var gore := true; var sitio: Node3D; var viaje = null; var apag := 0.0; var pers := 0.0; var alza := 0.0; var bombas := []; var barrioN := -1; var fuegosM: Node3D; var barrioH: Node3D; var visibles := {}; var foco_ := Vector4(); var focoD := Vector4(0, 0, -1, 0)
+var cascara: Node3D; var pisoM: MeshInstance3D; var puertas := []; var abierto := []; var camion: MeshInstance3D; var nave: Node3D; var haz: Node3D; var ventilador: MeshInstance3D; var neon: ShaderMaterial; var hojas := []; var globos := []; var cos_ := {}; var sangreL: Lote; var gotaL: Lote; var fuegoL: Lote; var manchas := []; var gotas := []; var gore := true; var sitio: Node3D; var viaje = null; var apag := 0.0; var pers := 0.0; var alza := 0.0; var bombas := []; var barrioN := -1; var fuegosM: Node3D; var barrioH: Node3D; var calle_ := []; var visibles := {}; var foco_ := Vector4(); var focoD := Vector4(0, 0, -1, 0)
 var rayos := []; var chispas := []; var vuelos := []; var dk := 0.0; var fuera := 9.0; var tormenta := 0.0; var alarma := 0.0; var destello := 0.0; var trueno := 0.0; var inNeon := []; var cuad: ArrayMesh; var suelo: ArrayMesh; var fuente: FontFile
 
 static func rnd(s: float) -> float: var x := sin(s * 127.1) * 43758.5453; return x - floorf(x)
@@ -62,7 +62,7 @@ func cargar(paso: Callable) -> void:
 	tags = Lote.new(self, cuad, mat("etiqueta")); suciedad = Lote.new(self, suelo, mat("calco", {"t": textura("mancha")}, 2)); contacto = Lote.new(self, suelo, mat("calco", {"t": textura("sombra2"), "fuerza": .55}, 1))
 	gente = Gente.new(self, mallas, mats.gente, mat("calco", {"t": textura("sombra")}, 3), suelo, mats.movil); gente.sangra = sangrar
 	lamp = Lote.new(self, mallas.lampara, mat("lampara")); foco = Lote.new(self, mallas.foco, mat("lampara", {"foco": 1.0})); torreta = Lote.new(self, mallas.torreta, mats.movil); rayoL = Lote.new(self, mallas.rayo, mats.brillo); chispaL = Lote.new(self, mallas.chispa, mats.brillo); cuervo = Lote.new(self, mallas.cuervo, mats.brillo); mula = Lote.new(self, mallas.mula, mats.movil); pata = Lote.new(self, mallas.pata, mats.movil)
-	pieza(mallas.calle, mats.calle); pieza(mallas.noche, mat("noche")); pieza(mallas.charcos, mat("charco", {}, 1)); camion = pieza(mallas.camion, mats.movil); camion.visible = false; nave = Node3D.new(); add_child(nave); pieza(mallas.nave, mats.movil, nave); haz = pieza(mallas.haz, mat("haz", {"foco": 1.0}, 9), nave); haz.position = Vector3(.8, -2.3, 0)
+	calle_ = [pieza(mallas.calle, mats.calle), pieza(mallas.noche, mat("noche")), pieza(mallas.charcos, mat("charco", {}, 1))]; camion = pieza(mallas.camion, mats.movil); camion.visible = false; nave = Node3D.new(); add_child(nave); pieza(mallas.nave, mats.movil, nave); haz = pieza(mallas.haz, mat("haz", {"foco": 1.0}, 9), nave); haz.position = Vector3(.8, -2.3, 0)
 	for e in Datos.X.carteles:
 		var m := cartel(e, self)
 		if e.glow: hojas.append(m)
@@ -135,15 +135,15 @@ func productos(sim: Sim, ojo: Vector3, mira: Vector3) -> void:
 	for f in sim.S.furn:
 		if f.get("_hide"): continue
 		var d: Dictionary = Datos.FURN[f.k]; var dx: float = f.x - ojo.x; var dz: float = f.z - ojo.z; var far := sqrt(dx * dx + dz * dz)
-		if far < 2.6 or (dx * mira.x + dz * mira.z) / far > -.6: muebles[f.k + ("" if far < 4.0 else ".l")].push(pos(f.x, 0, f.z, f.r * PI / 2))
-		if not d.has("slots") or (far > 2.6 and (dx * mira.x + dz * mira.z) / far < -.6): continue
+		if far < 2.6 or (dx * mira.x + dz * mira.z) / far > -.15: muebles[f.k + ("" if far < 3.2 else ".l")].push(pos(f.x, 0, f.z, f.r * PI / 2))
+		if not d.has("slots") or (far > 2.6 and (dx * mira.x + dz * mira.z) / far < -.15): continue
 		for k in d.slots.size():
 			var s: Dictionary = f.slots[k]
 			if s.p == "": continue
 			var q: Dictionary = d.slots[k]; var sg: float = q.get("f", 1); var p: Dictionary = Datos.BY[s.p]; var a: float = f.r * PI / 2 + (PI if sg < 0 else 0.0)
 			if -dx * sin(a) - dz * cos(a) <= -.3 and (d.d == 1 or f.k == "doble"): continue
-			var L := Datos.layout(p, q); var n := mini(s.n, (1 if far > 7 else (2 if far > 3.4 else 9)) * L[0] * L[1])
-			if n: (lejos if far > 3.4 else cerca)[p.shape].buf.append_array(_espacio(f, k, s.p).slice(0, n * 20))
+			var L := Datos.layout(p, q); var n := mini(s.n, (1 if far > 7 else (2 if far > 2.9 else 9)) * L[0] * L[1])
+			if n: (lejos if far > 2.9 else cerca)[p.shape].buf.append_array(_espacio(f, k, s.p).slice(0, n * 20))
 			if far < 9:
 				var low: bool = d.d == 2 and f.k != "doble"; var fz: bool = f.k == "freezer"; var v := Sim.rot(f, q.x, ((.503 if q.z > 0 else -.503) * sg if fz else q.z + .24) if low else (.262 if f.k == "heladera" else sg * (.48 if f.k == "doble" else .235)))
 				tags.push(pos(v.x, (.72 if fz else q.y + .03) if low else q.y - .018, v.y, a + PI if fz and q.z < 0 else a, .3 if low else .19, .13 if low else .085), 1, 1.0 if s.n else .55, 1.0 if s.n else .5, p.i)
@@ -200,6 +200,9 @@ func cuadrar(sim: Sim, dt: float, ojo: Vector3, mira: Vector3, manos: Callable) 
 	for l in [sim.cust, S.staff, sim.foes, sim.pa.amigos]:
 		for c in l:
 			if c.get("st") != "down" and absf(c.x - 4) < 1.6 and absf(c.z) < 1.7: hay = true
+	var ve_calle := ojo.z > -.4 or mira.z > -.82 # de espaldas a la vidriera no hace falta dibujar la calle
+	for c in calle_: c.visible = ve_calle
+	if barrioH: barrioH.visible = ve_calle and ojo.z > -6
 	dk = lerpf(dk, 1.0 if hay else 0.0, 1 - exp(-dt * 6)); puertas[0].position.x = 4 - .49 - dk * .9; puertas[1].position.x = 4 + .49 + dk * .9
 	camion.visible = S.truck.size() > 0 or fuera < 6
 	if S.truck.size(): fuera = 0; camion.position = Vector3(8 - pow(maxf(0, S.truck[0].t - 2), 1.6) * 1.1, -.12, 5.15)
