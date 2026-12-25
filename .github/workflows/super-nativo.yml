@@ -31,7 +31,8 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.1.0" > /dev/null || true
       - name: Probar el juego
         run: |
-          godot --headless --import 2>&1 | tail -5; godot --headless --import > /dev/null 2>&1
+          godot --headless --import > /dev/null 2>&1 || true # la primera pasada solo registra el complemento
+          godot --headless --import 2>&1 | tee importar.log | tail -30 || true; ! grep -A3 "SCRIPT ERROR" importar.log
           for p in sim juego; do timeout 600 godot --headless --audio-driver Dummy --path . -s pruebas/$p.gd 2>&1 | tee $p.log | tail -60; ! grep -q "SCRIPT ERROR\|FALLA" $p.log; grep -q "^Todo bien" $p.log; done; rm -f *.log
       - name: Compilar y firmar
         run: |

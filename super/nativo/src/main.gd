@@ -148,20 +148,20 @@ func caja_mueble(f: Dictionary, h: float) -> AABB: var q := Sim.dims(f); return 
 func caja_caja(b: Dictionary) -> AABB:
 	if b.at == "f": return centrado(b.x, b.z, .52, .4, b.y, .32)
 	var f: Dictionary = sim.furn(b.f); var v := Sim.rot(f, -.62 + b.i % 3 * .62, 0); return centrado(v.x, v.y, .4 if f.r % 2 else .52, .52 if f.r % 2 else .4, .135 + (int(b.i) / 3) * .62, .32)
-func _set(tt: float, o: Dictionary) -> void:
+func _fija(tt: float, o: Dictionary) -> void:
 	if tt < best.t: best = o; best.t = tt; best.p = _o + _d * tt
 func _prueba(p, b: AABB, o: Dictionary, maxi_: float, cerca := false) -> void:
-	if cerca and b.grow(.05).has_point(p.pos): o.box = b; _set(0, o); best.p = p.pos; return
+	if cerca and b.grow(.05).has_point(p.pos): o.box = b; _fija(0, o); best.p = p.pos; return
 	var h: Variant = b.position if b.has_point(_o) else b.intersects_ray(_o, _d)
 	if h != null:
 		var tt: float = 0.01 if b.has_point(_o) else _o.distance_to(h)
-		if tt < maxi_: o.box = b; _set(tt, o)
+		if tt < maxi_: o.box = b; _fija(tt, o)
 func apunta(p) -> Dictionary:
 	_o = p.o; _d = p.d; best = {"t": 1e9, "k": ""}; var H = p.hold; var con: bool = H != null and H.has("box"); var uni: bool = H != null and H.has("n")
 	for q in paneles:
 		if q == watP and reloj_p == p: continue
 		var h: Variant = q.toca(_o, _d)
-		if h and h.t < (.28 if q == watP else 4.0): _set(h.t, {"k": "ui", "P": q, "b": q.s.at(h.u)}) # el reloj solo se toca de cerca
+		if h and h.t < (.28 if q == watP else 4.0): _fija(h.t, {"k": "ui", "P": q, "b": q.s.at(h.u)}) # el reloj solo se toca de cerca
 	if best.k == "ui": return best
 	if fantasma: _piso(p); return best
 	if editar:
@@ -191,7 +191,7 @@ func apunta(p) -> Dictionary:
 		if D.has("rack") and con: _prueba(p, caja_mueble(f, 1.9), {"k": "rack", "f": f}, 3.2, true)
 		if D.has("online"): _prueba(p, caja_mueble(f, 1.15), {"k": "order", "f": f}, 3, true)
 	var otro = P[1 - p.i]
-	if otro.hold and otro.hold.has("box") and not H and otro.pos.distance_to(p.pos) < .34: _set(0, {"k": "held", "o": otro}); best.p = p.pos
+	if otro.hold and otro.hold.has("box") and not H and otro.pos.distance_to(p.pos) < .34: _fija(0, {"k": "held", "o": otro}); best.p = p.pos
 	for f in sim.foes:
 		if f.st != "down": var g: bool = f.kind == "bug"; var e := .48 if g else (1.1 if f.kind == "boss" else .84); _prueba(p, centrado(f.x, f.z, e, e, 0, .32 if g else (2.4 if f.kind == "boss" else 1.85)), {"k": "foe", "f": f}, 24, true)
 	for c in sim.cust:
@@ -203,8 +203,8 @@ func _piso(p) -> void:
 	if tt > 11 or tt >= best.t: return
 	if not fantasma:
 		for d in sim.S.dirt:
-			if Vector2(d.x - q.x, d.z - q.z).length() < .42: _set(tt, {"k": "dirt", "d": d}); return
-	_set(tt, {"k": "floor", "x": q.x, "z": q.z})
+			if Vector2(d.x - q.x, d.z - q.z).length() < .42: _fija(tt, {"k": "dirt", "d": d}); return
+	_fija(tt, {"k": "floor", "x": q.x, "z": q.z})
 func cerca_de(T: Dictionary) -> bool: return Vector2(T.x - cabeza.x, T.z - cabeza.z).length() < 1.5
 func describe(p, T: Dictionary) -> String:
 	var H = p.hold; var BY := Datos.BY
