@@ -13,3 +13,9 @@ y en Propiedades marcá "Incluir en la biblioteca de RV".
 
 Jugar con otros: todos en el mismo wifi y con la misma versión, en Quest o en PC.
 Tableta > Jugar con otros > Abrir (uno) y Buscar (los demás).
+
+Controles: el botón de agarre agarra y suelta (mantenido), el gatillo usa o dispara, la palanca izquierda camina y la derecha gira.
+B o Y larga el cargador, A o X suelta la corredera. Con las manos vacías, A, B, X o Y abren el menú.
+Lo que encontrás se guarda soltándolo detrás del hombro.
+
+Sonidos y licencias: LICENCIAS.txt

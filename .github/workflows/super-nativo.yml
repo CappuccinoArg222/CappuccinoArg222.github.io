@@ -33,7 +33,7 @@ jobs:
         run: |
           godot --headless --import > /dev/null 2>&1 || true # la primera pasada solo registra el complemento
           godot --headless --import 2>&1 | tee importar.log | tail -30 || true; ! grep -A3 "SCRIPT ERROR" importar.log
-          for p in sim juego red; do timeout 600 godot --headless $([ $p = red ] || echo --fixed-fps 60) --audio-driver Dummy --path . -s pruebas/$p.gd 2>&1 | tee $p.log | tail -60; grep "SCRIPT ERROR\|FALLA" $p.log || true; ! grep -q "SCRIPT ERROR\|FALLA" $p.log; grep -q "^Todo bien" $p.log; done; rm -f *.log
+          for p in sim juego red; do timeout 600 godot --headless $([ $p = red ] || echo --fixed-fps 72) --audio-driver Dummy --path . -s pruebas/$p.gd 2>&1 | tee $p.log | tail -60; grep "SCRIPT ERROR\|FALLA" $p.log || true; ! grep -q "SCRIPT ERROR\|FALLA" $p.log; grep -q "^Todo bien" $p.log; done; rm -f *.log
       - name: Compilar y firmar
         run: |
           # firma.keystore es pública a propósito, como la clave de prueba de Android: con siempre la misma firma se puede actualizar sin perder la partida.
@@ -45,7 +45,7 @@ jobs:
       - name: Compilar para PC
         run: |
           P="$RUNNER_TEMP/SuperApocalipsis"; mkdir -p "$P"; godot --headless --export-release PC "$P/SuperApocalipsis.exe" 2>&1 | tail -30
-          cp pc/* "$P/"; ls -la "$P"; test -s "$P/SuperApocalipsis.exe"; cd "$RUNNER_TEMP"; zip -qr super-apocalipsis-pc.zip SuperApocalipsis; ls -la *.zip
+          cp pc/* datos/LICENCIAS.txt "$P/"; ls -la "$P"; test -s "$P/SuperApocalipsis.exe"; cd "$RUNNER_TEMP"; zip -qr super-apocalipsis-pc.zip SuperApocalipsis; ls -la *.zip
       - uses: actions/upload-artifact@v4
         with: { name: descargas, path: "${{ runner.temp }}/super-apocalipsis-*", compression-level: 0, retention-days: 3 }
   windows: # en un Windows de verdad: que abra y que dos copias se encuentren por la red

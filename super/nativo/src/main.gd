@@ -592,9 +592,9 @@ func _barra_lugar(dt: float) -> void:
 		barP.rotation = Vector3(-.6, y - rig.rotation.y, 0)
 func _reloj_lugar() -> void:
 	var p = P[0]; reloj_p = p if p.on and p.vivo else null
-	if watP.on != (reloj_p != null): watP.on = reloj_p != null
-	if not reloj_p: return
+	if not reloj_p: watP.on = false; return
 	var f: Vector3 = (p.J[12] - p.J[1]).normalized(); var u: Vector3 = (p.J[7] - p.J[22]).cross(f).normalized(); watP.global_transform = Transform3D(Basis(f, u.cross(f).normalized(), u), p.J[1] + u * .046 - f * .035)
+	watP.on = u.dot((cabeza - watP.global_position).normalized()) > (.1 if watP.on else .25) # solo al girar la muñeca hacia los ojos: de atrás tapaba la vista
 func _tocar(p) -> void: # apretar botones con la punta del dedo
 	p.near_ui = null
 	if not p.vivo or p.hold != null: return

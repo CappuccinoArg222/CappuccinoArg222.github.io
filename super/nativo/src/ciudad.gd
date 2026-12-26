@@ -129,7 +129,7 @@ func pon(b: Manzana, n: String, x: float, y: float, z: float, r := 0.0, l := 0, 
 	var o := b.o + Vector3(x, y, z); var t := Transform3D(Basis(Vector3.UP, r).scaled(Vector3.ONE * e), o); var p := {"n": n, "p": o, "l": l, "f": Lote.fila(t, c.r, c.g, c.b), "t": t}; b.props.append(p); return p
 func medida(n: String) -> AABB: return medidas.get("c_" + n, AABB(Vector3(-.3, 0, 0), Vector3(.6, 1, .5)))
 func planta(b: Manzana, n: String, x: float, y: float, z: float, r: float, l: int, solido := true) -> Variant: # cosa con choque; null si no entra
-	var q := medida(n); var t := Transform3D(Basis(Vector3.UP, r), Vector3(x, 0, z)); var bb := t * q; var c := Rect2i(floori((bb.position.x + .04) / C), floori((bb.position.z + .04) / C), 0, 0); c = c.expand(Vector2i(ceili((bb.end.x - .04) / C), ceili((bb.end.z - .04) / C)))
+	var q := medida(n); var t := Transform3D(Basis(Vector3.UP, r), Vector3(x, 0, z)); var bb := t * q; var c := Rect2i(floori((bb.position.x + .04) / C), floori((bb.position.z + .04) / C), 0, 0); c = c.expand(Vector2i(ceili((bb.end.x - .04) / C), ceili((bb.end.z - .04) / C))); c.size = c.size.max(Vector2i.ONE)
 	for u in range(c.position.x, c.end.x):
 		for v in range(c.position.y, c.end.y):
 			if b.ocup.has(Vector3i(u, l, v)) or not b.G[l].is_in_bounds(u, v): return null
@@ -190,7 +190,7 @@ func edificio(b: Manzana, R: Rect2i, k: String, frente := 1) -> void: # frente: 
 	for c in cu:
 		if c.t == "secreto" or c.get("paz", false): continue
 		var ar: float = c.r.get_area() * C * C
-		if (c.l == 0 and c.has("calle")) or g.randf() > ar / 95.0 * S[9] * b.pel: continue
+		if (c.l == 0 and c.has("calle")) or g.randf() > ar / 140.0 * S[9] * b.pel: continue
 		var en: String = S[8][g.randi() % S[8].size()]; b.nidos.append({"id": b.id(), "k": en, "p": _libre_en(b, c.r, c.l), "l": c.l})
 	if k == "cenit": b.nidos.append({"id": b.id(), "k": "boss", "p": _libre_en(b, cu[-1].r, 0), "l": 0}); b.nidos.append({"id": "patrona", "k": "boss", "p": _libre_en(b, cu[0].r, 0), "l": 0})
 func _libre_en(b: Manzana, r: Rect2i, l: int) -> Vector3:
@@ -274,7 +274,7 @@ func _casa(b: Manzana, R: Rect2i, S: Array, cu: Array, de: Array, chico: bool, f
 func _reserva(b: Manzana, c: Dictionary) -> void: # delante de las puertas no va nada, tampoco del lado del vecino
 	for p in c.get("pu", []) + ([c.calle] if c.has("calle") else []):
 		for t in range(p[2] - 1, p[3] + 1):
-			for d in [-3, -2, -1, 1, 2, 3]: b.ocup[Vector3i(t, c.l, p[1] + d) if p[0] == 0 else Vector3i(p[1] + d, c.l, t)] = 1
+			for d in range(-3, 4) if not is_same(p, c.get("calle")) else range(-8, 9): b.ocup[Vector3i(t, c.l, p[1] + d) if p[0] == 0 else Vector3i(p[1] + d, c.l, t)] = 1
 func _amuebla(b: Manzana, c: Dictionary, k: String, S: Array) -> void:
 	var g := b.rng; var y: float = c.l * ALTO + (.03 if c.l == 0 else 0.0); var r: Rect2i = c.r
 	_reserva(b, c)
@@ -502,7 +502,7 @@ func desmontar() -> void:
 func pide(v: Vector2i) -> void: # arma una manzana ya mismo
 	if not M.has(v): var b := Manzana.new(); b.i = v.x; b.j = v.y; armar(b); _nace(b)
 func trae(puntos: Array, ya := false) -> void: # puntos: dónde están los jugadores
-	if _haciendo != null and WorkerThreadPool.is_task_completed(_hilo): WorkerThreadPool.wait_for_task_completion(_hilo); _nace(_haciendo); _haciendo = null; _hilo = -1
+	if _haciendo != null and (ya or WorkerThreadPool.is_task_completed(_hilo)): WorkerThreadPool.wait_for_task_completion(_hilo); _nace(_haciendo); _haciendo = null; _hilo = -1
 	var q := {}
 	for p in puntos:
 		for x in [-34.0, 0.0, 34.0]:
